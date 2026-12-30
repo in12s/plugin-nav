@@ -6,14 +6,26 @@ import { ref, watch } from "vue";
 import { Toast, VButton, VModal } from "@halo-dev/components";
 import type { NavGroup } from "@/types/nav";
 
-const props = defineProps<{
-  title: string;
-  message: string;
-  groups: NavGroup[];
-  activeGroupId: string;
-  defaultId: string;
-  okText: string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    title: string;
+    message: string;
+    groups: NavGroup[];
+    activeGroupId: string;
+    defaultId: string;
+    okText: string;
+    /** 可选：按分组 id 传入条目数量（不传时用 groups[].items.length）。 */
+    counts?: Record<string, number>;
+    /** 数量单位（默认「个站点」）。 */
+    countUnit?: string;
+  }>(),
+  { counts: undefined, countUnit: "个站点" }
+);
+
+function countOf(g: NavGroup): number {
+  if (props.counts && typeof props.counts[g.id] === "number") return props.counts[g.id];
+  return (g.items || []).length;
+}
 
 const emit = defineEmits<{
   (e: "close"): void;
@@ -51,7 +63,7 @@ function confirm() {
           <input v-model="picked" type="radio" name="nav-pick-target" :value="g.id" />
           <span class="nav-pick-name">{{ g.name || "未命名" }}</span>
           <span v-if="g.id === activeGroupId" class="nav-tag nav-tag--muted">当前分类</span>
-          <span class="nav-pick-count">{{ g.items.length }} 个站点</span>
+          <span class="nav-pick-count">{{ countOf(g) }} {{ countUnit }}</span>
         </label>
       </div>
     </div>

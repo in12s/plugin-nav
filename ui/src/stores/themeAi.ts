@@ -1,17 +1,23 @@
 /**
- * AI 生成主题（主题页内）的页面级状态：
+ * AI 生成样式（页面设计工作室 AI 分区）的页面级状态：
  * Halo Console 的 VTabs 会卸载非激活标签页的子组件，因此把提示词、对话历史、生成状态与撤销快照放在
  * 模块级 reactive 对象里；生成中切走不会中止请求，回到主题页时由组件把最新结果应用到本地草稿。
  */
 import { reactive } from "vue";
 import type {
+  NavAiModelOption,
   NavAiStatus,
   NavAiThemeChange,
   NavAiThemeResult,
   NavAiThemeTurn,
   NavTheme,
 } from "@/types/nav";
-import { errorMessage, fetchAiStatus, generateAiTheme, isAiCancelled } from "@/api/nav";
+import { errorMessage, fetchAiModels, fetchAiStatus, generateAiTheme, isAiCancelled } from "@/api/nav";
+import {
+  aiModelSelection,
+  setAiModelSelection,
+  syncAiModelSelection,
+} from "./aiModel";
 import { normalizeTheme } from "@/utils/theme";
 import {
   AI_THEME_HISTORY_MAX,
@@ -29,23 +35,37 @@ export { AI_THEME_HISTORY_MAX, AI_THEME_PROMPT_MAX, AI_THEME_PROMPT_MIN, changeS
 /** AI FOUNDATION 在应用市场的页面（可选依赖的推荐应用 id）。 */
 export const AI_FOUNDATION_STORE_URL = "https://www.halo.run/store/apps/app-acslk9nu";
 
-/** 主题页的示例提示词：点一下即可填入输入框。 */
-export const AI_THEME_EXAMPLES: Array<{ label: string; prompt: string }> = [
+/** 主题页的示例提示词：点一下即可填入输入框（覆盖有风格必带效果、极简不要动效、阅读与微调等场景）。 */
+export const AI_THEME_EXAMPLES: Array<{ label: string; prompt: string; desc: string }> = [
   {
-    label: "清爽浅色",
-    prompt: "做成清爽的浅色风格：主色用湖蓝色，背景从浅蓝渐变到近白，大圆角，卡片用描边样式，页面稍微宽松一些",
+    label: "科技炫酷",
+    desc: "深蓝黑底 · 亮青主色 · 激光霓虹",
+    prompt: "做成深色科技炫酷风：深蓝黑背景，亮青色主色，网格纹理，加入激光条扫过和霓虹描边的卡片效果，等宽字体，小圆角，动画轻快",
   },
   {
-    label: "深色科技",
-    prompt: "深色模式优先：午夜蓝背景，主色用亮青色，点阵背景，等宽字体，卡片无底色、直角",
+    label: "液态玻璃",
+    desc: "雾蓝樱粉渐变 · 毛玻璃卡片",
+    prompt: "做成液态玻璃风格：浅雾蓝到樱粉的渐变背景，蓝色主色，漂浮光斑背景，大圆角毛玻璃卡片，悬停有扫光，跟随系统深浅色",
+  },
+  {
+    label: "极简留白",
+    desc: "纯白留白 · 细描边 · 无动效",
+    prompt: "做成极简风格：纯白背景，近黑主色，细描边卡片、无阴影、直角，不要任何动态特效和交互动画，字体用默认",
+  },
+  {
+    label: "赛博霓虹",
+    desc: "深紫黑底 · 品红霓虹 · 扫描线",
+    prompt: "做成赛博朋克霓虹风：深紫黑背景，品红主色，点阵纹理，扫描线扫过，卡片有流光描边，等宽字体",
+  },
+  {
+    label: "星空梦幻",
+    desc: "深靛蓝底 · 流星划过 · 圆体字",
+    prompt: "做成星空梦幻风：深靛蓝背景，紫蓝主色，圆角大一些，流星划过，卡片悬停发光，圆体字，动画舒缓",
   },
   {
     label: "暖色阅读",
-    prompt: "暖色纸张质感：米黄背景，主色用深棕色，衬线字体，宽松密度，纯色背景，适合阅读",
-  },
-  {
-    label: "色调微调",
-    prompt: "保持现在的布局不变，把浅色和深色的主色都再深一点，背景稍微暗一些，提高可读性",
+    desc: "米黄纸张 · 深棕主色 · 衬线字体",
+    prompt: "做成暖色阅读风格：米黄纸张背景，深棕主色，衬线字体，宽松密度，纯色背景，只保留轻微的图标起伏",
   },
 ];
 
@@ -73,6 +93,14 @@ export interface ThemeAiState {
   history: NavAiThemeTurn[];
   /** 最近一次已应用改动之前的主题快照，用于一键撤销。 */
   undo: ThemeAiUndo | null;
+  /** 可选语言模型列表（GET /ai-models）；未加载或不可用时为空数组。 */
+  models: NavAiModelOption[];
+  /** 默认语言模型名（由 AI Foundation 默认槽位指定，可为空串）。 */
+  defaultModel: string;
+  /** 用户选中的语言模型名（与站点设计共用 stores/aiModel.ts）；空串表示使用默认模型。 */
+  readonly selectedModel: string;
+  /** 模型列表是否正在加载。 */
+  modelsLoading: boolean;
 }
 
 export const themeAiState = reactive<ThemeAiState>({
@@ -89,6 +117,12 @@ export const themeAiState = reactive<ThemeAiState>({
   lastPrompt: "",
   history: [],
   undo: null,
+  models: [],
+  defaultModel: "",
+  get selectedModel(): string {
+    return aiModelSelection.value;
+  },
+  modelsLoading: false,
 });
 
 let controller: AbortController | null = null;
@@ -115,6 +149,30 @@ export async function loadThemeAiStatus(force = false): Promise<void> {
   } finally {
     themeAiState.statusLoading = false;
   }
+}
+
+/** 加载可选语言模型列表；选择项失效（模型被禁用/删除）时回退默认模型。 */
+export async function loadThemeAiModels(force = false): Promise<void> {
+  if (themeAiState.modelsLoading) return;
+  if (themeAiState.models.length > 0 && !force) return;
+  themeAiState.modelsLoading = true;
+  try {
+    const result = await fetchAiModels();
+    themeAiState.models = result.models;
+    themeAiState.defaultModel = result.defaultModel;
+    syncAiModelSelection(result.models);
+  } catch {
+    // 模型列表读取失败不影响 AI 生成（回退默认模型）
+    themeAiState.models = [];
+    themeAiState.defaultModel = "";
+  } finally {
+    themeAiState.modelsLoading = false;
+  }
+}
+
+/** 选择语言模型（空串 = 默认模型），并写入 localStorage 供下次使用。 */
+export function selectThemeAiModel(name: string): void {
+  setAiModelSelection(name, themeAiState.models);
 }
 
 /** 取消正在进行的生成（保留上一次结果与历史）。 */
@@ -152,6 +210,7 @@ export async function runThemeAi(current: NavTheme): Promise<boolean> {
         prompt,
         current: cloneTheme(current),
         history: historyForRequest(themeAiState.history),
+        ...(themeAiState.selectedModel ? { modelName: themeAiState.selectedModel } : {}),
       },
       controller.signal
     );
@@ -220,4 +279,7 @@ export function resetThemeAiSession() {
   themeAiState.appliedRevision = themeAiState.revision;
   themeAiState.status = null;
   themeAiState.statusError = "";
+  // 模型列表跟随状态一起失效，下次进入时重新读取
+  themeAiState.models = [];
+  themeAiState.defaultModel = "";
 }

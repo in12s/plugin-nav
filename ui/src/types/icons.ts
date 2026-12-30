@@ -22,4 +22,15 @@ export type NavIconName =
   | "image"
   | "database"
   | "sparkles"
-  | "stop";
+  | "stop"
+  | "send"
+  | "layout"
+  | "effects"
+  | "palette"
+  | "code"
+  | "desktop"
+  | "tablet"
+  | "mobile"
+  | "arrowLeft"
+  | "more"
+  | "chevron";

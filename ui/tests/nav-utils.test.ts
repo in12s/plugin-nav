@@ -7,6 +7,7 @@ import {
   checkImageFile,
   copyItemName,
   engineErrors,
+  engineFavicon,
   firstEngineError,
   formatTime,
   groupStats,
@@ -42,6 +43,11 @@ test("iconSrcOf 与 badgeColors 行为与旧后台一致", () => {
   assert.equal(iconSrcOf({ icon: "https://a.test/x.png", iconHost: "zzz.test" }, true), "https://a.test/x.png");
   assert.equal(iconSrcOf({ icon: "", iconHost: "github.com" }, false), "");
   assert.equal(iconSrcOf({ icon: "", iconHost: "github.com" }, true), "https://favicon.im/github.com?size=64");
+  // 搜索引擎图标与站点图标相互独立：开关只作用于各自一类
+  const eng = { icon: "", home: "https://cn.bing.com", search: "https://www.bing.com/search?q=" };
+  assert.equal(engineFavicon(eng, true), "https://favicon.im/cn.bing.com?size=64");
+  assert.equal(engineFavicon(eng, false), "");
+  assert.equal(engineFavicon({ icon: "https://cdn.test/b.png", home: "", search: "" }, false), "https://cdn.test/b.png");
   assert.deepEqual(badgeColors({ tint: "", letterColor: "" }), { tint: "", letterColor: "" });
   assert.deepEqual(badgeColors({ tint: "#112233", letterColor: "" }), { tint: "#112233", letterColor: "#ffffff" });
   assert.deepEqual(badgeColors({ tint: "bad", letterColor: "#abcdef" }), { tint: "", letterColor: "#abcdef" });
@@ -102,6 +108,7 @@ test("normalizeSpec 补齐全部字段，iconMode 固定 letter", () => {
   });
   assert.equal(spec.settings.iconMode, "letter");
   assert.equal(spec.settings.faviconEnabled, false);
+  assert.equal(spec.settings.engineFaviconEnabled, false);
   assert.equal(spec.settings.engines[0].enabled, true);
   assert.ok(spec.settings.engines[0].id.length > 0);
   assert.equal(spec.groups[0].disabled, false);
@@ -188,7 +195,7 @@ test("syncSpecInPlace 保留对象引用并同步后端规范化结果", () => {
   });
   const item = current.groups[0].items[0];
   const next = normalizeSpec({
-    settings: { title: "导航", logo: "https://a.test/x.png", engines: [] },
+    settings: { title: "导航", logo: "https://a.test/x.png", engines: [], engineFaviconEnabled: true } as never,
     groups: [{ id: "g1", name: "开发", items: [{ id: "i1", name: "X", url: "https://x.test", disabled: false }] }],
   });
   next.rev = 7;
@@ -198,6 +205,8 @@ test("syncSpecInPlace 保留对象引用并同步后端规范化结果", () => {
   assert.equal(current.groups[0].items[0].url, "https://x.test");
   assert.equal(current.rev, 7);
   assert.equal(current.settings.title, "导航");
+  assert.equal(current.settings.engineFaviconEnabled, true);
+  assert.equal(current.settings.faviconEnabled, false);
 
   // 结构变化（id 被后端重新生成）时整体替换
   const replaced = normalizeSpec({ ...next, groups: [{ id: "g2", name: "新", items: [] }] });

@@ -28,7 +28,7 @@
     content:"";
     position:fixed;
     inset:0;
-    z-index:-1;
+    z-index:-2;
     pointer-events:none;
     transition:opacity .5s ease;
   }
@@ -241,35 +241,50 @@
     position:absolute;
     top:calc(100% + 6px);
     right:0;
-    width:124px;
-    padding:4px;
+    min-width:208px;
+    max-width:264px;
+    max-height:min(70vh, 380px);
+    overflow-x:hidden;
+    overflow-y:auto;
+    padding:5px;
     display:none;
     grid-template-columns:1fr;
-    gap:1px;
+    gap:2px;
     background:var(--surface);
     border:1px solid var(--line);
-    border-radius:9px;
+    border-radius:11px;
     box-shadow:0 14px 30px -18px rgba(17,19,23,.5), 0 2px 6px rgba(17,19,23,.05);
     z-index:40;
   }
   .palette-menu.open{display:grid}
   .pal{
-    display:flex;flex-direction:row;align-items:center;gap:7px;
-    width:100%;
-    padding:4px 5px;border:1px solid transparent;border-radius:6px;
+    display:flex;flex-direction:row;align-items:center;gap:9px;
+    width:100%;min-width:0;
+    padding:7px 8px;border:1px solid transparent;border-radius:8px;
     background:transparent;cursor:pointer;font:inherit;
-    font-size:11.5px;color:var(--muted);text-align:left;
+    font-size:12px;color:var(--muted);text-align:left;
     transition:border-color .15s, background .15s, color .15s;
   }
   .pal .sw{
-    position:relative;flex:none;display:block;width:17px;height:17px;border-radius:5px;
+    position:relative;flex:none;display:block;width:22px;height:22px;border-radius:7px;
     border:1px solid rgba(17,19,23,.10);
   }
   .pal .sw b{
-    position:absolute;right:2px;bottom:2px;width:5px;height:5px;border-radius:50%;
+    position:absolute;right:3px;bottom:3px;width:7px;height:7px;border-radius:50%;
     box-shadow:0 0 0 1px rgba(255,255,255,.85);
   }
-  .pal .lab{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25}
+  .pal .lab{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+  .pal .paltxt{display:flex;flex-direction:column;flex:1 1 auto;min-width:0;max-width:190px;gap:1px;overflow:hidden}
+  .pal .paldesc{display:block;font-size:10.5px;font-weight:400;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .palette-menu.is-empty{min-width:244px}
+  .palette-empty{
+    display:flex;flex-direction:column;gap:4px;
+    margin:2px;padding:10px 10px 9px;border:1px solid var(--line);border-radius:8px;
+    background:var(--bg-soft, rgba(17,19,23,.03));
+    font-size:12px;line-height:1.55;color:var(--muted);
+    cursor:default;user-select:none;
+  }
+  .palette-empty strong{font-size:12.5px;font-weight:600;color:var(--text)}
   .pal:focus{outline:none}
   .pal:focus-visible{outline:2px solid color-mix(in srgb, var(--accent) 55%, transparent);outline-offset:-2px}
   @media (hover:hover) and (pointer:fine){
@@ -330,7 +345,7 @@
   .mode-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .mode-btn[aria-selected="true"]{
     background:var(--accent);
-    color:#fff;
+    color:var(--bg-fallback);
     font-weight:600;
     box-shadow:0 4px 12px -6px color-mix(in srgb, var(--accent) 65%, transparent);
   }
@@ -401,16 +416,20 @@
     min-height:var(--card-min-h, 54px);
     border:1px solid var(--card-bd, transparent);
     border-radius:var(--card-radius, 12px);
-    background:var(--card-bg, color-mix(in srgb, var(--text) 3.2%, transparent));
+    background-color:var(--card-bg, color-mix(in srgb, var(--text) 3.2%, transparent));
+    background-image:var(--card-gloss, none);
+    -webkit-backdrop-filter:var(--card-blur, none);
+    backdrop-filter:var(--card-blur, none);
+    box-shadow:var(--card-shadow, none);
     text-decoration:none;
     color:inherit;
     transition:background-color .22s ease, border-color .22s ease, box-shadow .22s ease, transform .22s ease;
   }
   @media (hover:hover) and (pointer:fine){
     .card:hover{
-      background:color-mix(in srgb, var(--accent) 9%, var(--surface));
-      border-color:color-mix(in srgb, var(--accent) 26%, transparent);
-      box-shadow:var(--hover);
+      background-color:var(--card-hover-bg, color-mix(in srgb, var(--accent) 9%, var(--surface)));
+      border-color:var(--card-hover-bd, color-mix(in srgb, var(--accent) 26%, transparent));
+      box-shadow:var(--card-hover-shadow, var(--hover));
       transform:translateY(-1px);
     }
     .card:hover .name{color:var(--accent)}
@@ -427,6 +446,12 @@
       box-shadow:0 6px 14px -6px color-mix(in srgb, var(--accent) 42%, transparent);
     }
     .card:hover .badge.ok img{transform:scale(1.09)}
+  }
+  /* 玻璃卡片：指针镜面高光 + 斜向光泽（var(--mx)/var(--my) 必须写在卡片规则里，才能按指针在卡片内的位置解析） */
+  html[data-card="glass"] .card{
+    background-image:
+      radial-gradient(150px circle at var(--mx, 50%) var(--my, 0%), rgba(255,255,255,.5), rgba(255,255,255,0) 62%),
+      linear-gradient(135deg, rgba(255,255,255,.42) 0%, rgba(255,255,255,.1) 26%, rgba(255,255,255,0) 55%, rgba(255,255,255,.14) 100%);
   }
   .card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .card:focus:not(:focus-visible){outline:none}
@@ -454,7 +479,9 @@
   }
   .badge img{
     position:absolute;
-    width:24px;height:24px;
+    inset:0;
+    width:100%;height:100%;
+    border-radius:inherit;
     object-fit:contain;
     opacity:0;
     transform:scale(.94);
@@ -462,6 +489,9 @@
   }
   .badge.ok img{opacity:1;transform:none}
   .badge.ok .ph{opacity:0}
+  /* 图标加载成功后去掉徽章白底与描边，让图标铺满整个徽章（消除小图标四周留白） */
+  .badge.ok{background:transparent;border-color:transparent;box-shadow:none}
+  .badge.ok.tinted{background:transparent}
   .name{
     font-size:14.5px;
     font-weight:500;
@@ -504,7 +534,6 @@
   .empty[hidden]{display:none}
 
   /* 列数随宽度收敛，保证每行排满、不出现参差 */
-  [data-allow-override="false"] #paletteBtn{display:none}
   html[data-motion="off"]{scroll-behavior:auto}
   html[data-motion="off"] *,
   html[data-motion="off"] *::before,
@@ -515,82 +544,6 @@
   }
   @media (max-width:820px){
     .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-  }
-
-  /* 自定义配色弹窗 */
-  .modal-mask{
-    position:fixed;inset:0;z-index:120;
-    display:grid;place-items:center;padding:18px;
-    background:rgba(12,15,22,.42);
-    -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
-  }
-  .modal-mask[hidden]{display:none!important}
-  .modal{
-    width:min(100%,440px);
-    padding:18px 18px 16px;
-    border:1px solid var(--line);
-    border-radius:16px;
-    background:var(--surface);
-    color:var(--text);
-    box-shadow:0 30px 70px -30px rgba(0,0,0,.5);
-    animation:modal-in .18s ease;
-  }
-  @keyframes modal-in{
-    from{opacity:0;transform:translateY(8px) scale(.985)}
-    to{opacity:1;transform:none}
-  }
-  .modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
-  .modal-head h3{margin:0;font-size:15px;font-weight:600;letter-spacing:.02em}
-  .modal-close{
-    width:30px;height:30px;display:grid;place-items:center;flex:none;
-    border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer;
-    transition:background .15s, color .15s;
-  }
-  .modal-close svg{width:15px;height:15px;display:block}
-  @media (hover:hover) and (pointer:fine){
-    .modal-close:hover{background:var(--accent-soft);color:var(--accent)}
-  }
-  .modal-tip{margin:6px 0 14px;font-size:12px;line-height:1.5;color:var(--muted)}
-  .color-group + .color-group{margin-top:13px}
-  .grp-title{display:block;margin-bottom:7px;font-size:11.5px;letter-spacing:.04em;color:var(--muted)}
-  .color-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-  .color-field{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:11.5px;color:var(--muted)}
-  .cf-wrap{
-    display:flex;align-items:center;gap:6px;min-width:0;
-    padding:4px 6px 4px 4px;border:1px solid var(--line);border-radius:9px;
-    background:color-mix(in srgb, var(--text) 2.5%, var(--surface));
-    transition:border-color .15s, box-shadow .15s;
-  }
-  .cf-wrap:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
-  .cf-wrap input[type=color]{
-    flex:none;width:26px;height:26px;padding:0;border:0;border-radius:7px;
-    background:transparent;cursor:pointer;
-  }
-  .cf-wrap input[type=color]::-webkit-color-swatch-wrapper{padding:0}
-  .cf-wrap input[type=color]::-webkit-color-swatch{border:1px solid rgba(17,19,23,.12);border-radius:6px}
-  .cf-wrap code{
-    font:11px/1 ui-monospace,SFMono-Regular,Consolas,monospace;
-    color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  }
-  .modal-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
-  .mbtn{
-    height:34px;padding:0 14px;border:1px solid var(--line);border-radius:9px;
-    background:transparent;color:var(--text);font:inherit;font-size:12.5px;cursor:pointer;
-    transition:border-color .15s, color .15s, background .15s, filter .15s;
-  }
-  @media (hover:hover) and (pointer:fine){
-    .mbtn:hover{border-color:var(--accent);color:var(--accent)}
-  }
-  .mbtn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-  @media (hover:hover) and (pointer:fine){
-    .mbtn.primary:hover{filter:brightness(1.06);color:#fff}
-  }
-  @media (max-width:680px){
-    .modal{padding:16px 14px 14px}
-    .color-grid{gap:6px}
-    .cf-wrap{padding:3px 4px;gap:4px}
-    .cf-wrap input[type=color]{width:24px;height:24px}
-    .cf-wrap code{font-size:10px}
   }
 
   footer{
@@ -633,7 +586,6 @@
     .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
     .card{gap:9px;padding:7px 8px;min-height:48px;border-radius:11px}
     .badge{width:32px;height:32px;border-radius:10px;font-size:15px}
-    .badge img{width:21px;height:21px}
     .name{font-size:13.5px}
     h2{font-size:13px;margin-bottom:11px}
     .empty{margin-top:12px;padding:44px 0;border-radius:16px}
@@ -643,13 +595,431 @@
   @media (max-width:620px){
     .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   }
+
+  /* ---------- 效果：背景特效 / 交互样式 / 动画速度 / 效果强度 / 入场动效 ---------- */
+  html{--anim-scale:1;--fx-opacity:1;--fx-sat:1;--fx-bri:1;--fx-glow:1}
+  html[data-speed="slow"]{--anim-scale:1.45}
+  html[data-speed="fast"]{--anim-scale:.65}
+  html[data-fx-intensity="subtle"]{--fx-opacity:.55;--fx-sat:.85;--fx-bri:.96;--fx-glow:.75}
+  html[data-fx-intensity="bold"]{--fx-sat:1.28;--fx-bri:1.08;--fx-glow:1.4}
+  html[data-speed="slow"] .card,
+  html[data-speed="slow"] .badge{transition-duration:.32s}
+  html[data-speed="slow"] .badge img{transition-duration:.44s}
+  html[data-speed="fast"] .card,
+  html[data-speed="fast"] .badge{transition-duration:.15s}
+  html[data-speed="fast"] .badge img{transition-duration:.2s}
+
+  .nav-fx{
+    position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;
+    opacity:0;transition:opacity .5s ease;
+  }
+  /* 玻璃卡片：全页只保留一层背景虚化（放在背景与内容之间，18px 柔焦 + 1.6 增艳），让背景与光斑隔着玻璃透出；不再给每张卡片各自叠加 backdrop-filter */
+  .nav-bgb{
+    position:fixed;inset:0;z-index:-1;pointer-events:none;
+    -webkit-backdrop-filter:none;backdrop-filter:none;
+  }
+  html[data-card="glass"] .nav-bgb{
+    -webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);
+  }
+  /* 效果强度只在非标准档位加整层 filter（标准档不加，避免全屏滤镜每帧重算） */
+  html[data-fx-intensity="subtle"] .nav-fx{filter:opacity(.55) saturate(.85) brightness(.96)}
+  html[data-fx-intensity="bold"] .nav-fx{filter:saturate(1.28) brightness(1.08)}
+  .nav-fx i{position:absolute;display:block;border-radius:50%;opacity:0}
+
+  /* 静态：弥散光晕 */
+  html[data-effect-bg="mesh"] .nav-fx{
+    opacity:1;
+    background:
+      radial-gradient(42vmax 42vmax at 12% 8%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 65%),
+      radial-gradient(38vmax 38vmax at 88% 18%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 62%),
+      radial-gradient(46vmax 46vmax at 70% 92%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 66%),
+      radial-gradient(30vmax 30vmax at 25% 85%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 60%);
+  }
+  /* 静态：散景光斑 */
+  html[data-effect-bg="bokeh"] .nav-fx{opacity:1}
+  html[data-effect-bg="bokeh"] .nav-fx i{
+    opacity:.8;
+    background:radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--accent) 36%, transparent), transparent 70%);
+  }
+  html[data-effect-bg="bokeh"] .nav-fx i:nth-child(1){width:220px;height:220px;left:8%;top:16%}
+  html[data-effect-bg="bokeh"] .nav-fx i:nth-child(2){width:300px;height:300px;right:6%;top:10%;opacity:.5}
+  html[data-effect-bg="bokeh"] .nav-fx i:nth-child(3){width:180px;height:180px;left:58%;bottom:8%;opacity:.55}
+
+  /* 动态：流动渐变 */
+  html[data-effect-bg="flow"] .nav-fx{
+    opacity:1;
+    background:linear-gradient(120deg,
+      color-mix(in srgb, var(--accent) 22%, transparent),
+      transparent 28%,
+      color-mix(in srgb, var(--accent) 26%, transparent) 52%,
+      transparent 76%,
+      color-mix(in srgb, var(--accent) 20%, transparent));
+    background-size:300% 300%;
+    animation:nav-fx-flow calc(22s * var(--anim-scale, 1)) ease-in-out infinite;
+  }
+  @keyframes nav-fx-flow{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+
+  /* 动态：漂浮光斑（渐变自身羽化，不用 filter:blur —— 大半径模糊叠加动画会让 GPU 每帧重算） */
+  html[data-effect-bg="blobs"] .nav-fx{opacity:1}
+  html[data-effect-bg="blobs"] .nav-fx i{
+    opacity:.85;
+    background:radial-gradient(circle at 40% 40%,
+      color-mix(in srgb, var(--accent) 36%, transparent) 0%,
+      color-mix(in srgb, var(--accent) 26%, transparent) 28%,
+      color-mix(in srgb, var(--accent) 12%, transparent) 50%,
+      transparent 70%);
+    animation:nav-fx-float calc(24s * var(--anim-scale, 1)) ease-in-out infinite;
+  }
+  html[data-effect-bg="blobs"] .nav-fx i:nth-child(1){width:46vmax;height:46vmax;left:-8%;top:-12%}
+  html[data-effect-bg="blobs"] .nav-fx i:nth-child(2){
+    width:38vmax;height:38vmax;right:-10%;top:10%;opacity:.6;
+    animation-duration:calc(30s * var(--anim-scale, 1));animation-delay:-8s;
+  }
+  html[data-effect-bg="blobs"] .nav-fx i:nth-child(3){
+    width:42vmax;height:42vmax;left:30%;bottom:-18%;opacity:.55;
+    animation-duration:calc(27s * var(--anim-scale, 1));animation-delay:-14s;
+  }
+  @keyframes nav-fx-float{
+    0%,100%{transform:translate3d(0,0,0) scale(1)}
+    33%{transform:translate3d(4vw,3vh,0) scale(1.08)}
+    66%{transform:translate3d(-3vw,5vh,0) scale(.94)}
+  }
+
+  /* 动态：极光（上下边缘用渐变蒙版羽化，不用 filter:blur） */
+  html[data-effect-bg="aurora"] .nav-fx{opacity:1}
+  html[data-effect-bg="aurora"] .nav-fx i{
+    top:-30%;left:-20%;width:140%;height:70%;border-radius:0;
+    opacity:.7;transform-origin:50% 50%;
+    background:linear-gradient(100deg, transparent 10%, color-mix(in srgb, var(--accent) 45%, transparent) 30%, transparent 48%, color-mix(in srgb, #22d3ee 32%, transparent) 66%, transparent 84%);
+    -webkit-mask-image:linear-gradient(180deg, transparent 0%, #000 16%, #000 76%, transparent 100%);
+    mask-image:linear-gradient(180deg, transparent 0%, #000 16%, #000 76%, transparent 100%);
+    animation:nav-fx-aurora calc(20s * var(--anim-scale, 1)) ease-in-out infinite alternate;
+  }
+  html[data-effect-bg="aurora"] .nav-fx i:nth-child(2){
+    top:-14%;left:-10%;width:130%;height:56%;opacity:.5;
+    background:linear-gradient(110deg, transparent 12%, color-mix(in srgb, #8b5cf6 32%, transparent) 34%, transparent 52%, color-mix(in srgb, var(--accent) 38%, transparent) 72%, transparent 88%);
+    animation-duration:calc(26s * var(--anim-scale, 1));animation-delay:-6s;
+  }
+  html[data-effect-bg="aurora"] .nav-fx i:nth-child(3){
+    top:-22%;left:-16%;width:140%;height:60%;opacity:.4;
+    background:linear-gradient(95deg, transparent 14%, color-mix(in srgb, #34d399 28%, transparent) 38%, transparent 58%, color-mix(in srgb, var(--accent) 40%, transparent) 78%, transparent 90%);
+    animation-duration:calc(30s * var(--anim-scale, 1));animation-delay:-13s;
+  }
+  @keyframes nav-fx-aurora{
+    0%{transform:translate3d(-6%,0,0) skewX(-8deg) rotate(-2deg)}
+    100%{transform:translate3d(8%,4%,0) skewX(10deg) rotate(3deg)}
+  }
+
+  /* 动态：粒子（纯 CSS 点阵缓缓上升） */
+  html[data-effect-bg="particles"] .nav-fx{
+    opacity:1;
+    background-image:
+      radial-gradient(1.6px 1.6px at 20px 30px, color-mix(in srgb, var(--accent) 70%, transparent) 55%, transparent 60%),
+      radial-gradient(1.2px 1.2px at 110px 90px, color-mix(in srgb, var(--accent) 45%, transparent) 55%, transparent 60%),
+      radial-gradient(2px 2px at 170px 140px, color-mix(in srgb, var(--accent) 55%, transparent) 55%, transparent 60%);
+    background-size:200px 220px, 170px 190px, 240px 260px;
+    animation:nav-fx-particles calc(26s * var(--anim-scale, 1)) linear infinite;
+  }
+  @keyframes nav-fx-particles{
+    from{background-position:0 0, 0 0, 0 0}
+    to{background-position:0 -220px, 0 -190px, 0 -260px}
+  }
+
+  /* 交互：图标起伏 */
+  @media (hover:hover) and (pointer:fine){
+    html[data-interactive="lift"] .card:hover{transform:translateY(-3px)}
+    html[data-interactive="lift"] .card:hover .badge{
+      animation:nav-fx-bob calc(1.1s * var(--anim-scale, 1)) ease-in-out infinite;
+    }
+  }
+  @keyframes nav-fx-bob{
+    0%,100%{transform:translateY(-1px)}
+    50%{transform:translateY(-6px)}
+  }
+
+  /* 交互：指针高亮（高亮跟随指针在卡片内移动） */
+  html[data-interactive="spotlight"] .card{position:relative;isolation:isolate}
+  html[data-interactive="spotlight"] .card::before{
+    content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+    background:radial-gradient(120px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--accent) 32%, transparent), transparent 70%);
+    opacity:0;transition:opacity calc(.2s * var(--anim-scale, 1)) ease;
+  }
+  @media (hover:hover) and (pointer:fine){
+    html[data-interactive="spotlight"] .card:hover::before{opacity:1}
+  }
+
+  /* 交互：悬停发光 */
+  @media (hover:hover) and (pointer:fine){
+    html[data-interactive="glow"] .card:hover{
+      border-color:color-mix(in srgb, var(--accent) 55%, transparent);
+      box-shadow:0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 10px 30px -10px color-mix(in srgb, var(--accent) 60%, transparent);
+    }
+    html[data-interactive="glow"] .card:hover .badge{
+      box-shadow:0 0 18px -2px color-mix(in srgb, var(--accent) 65%, transparent), 0 1px 3px rgba(17,19,23,.08);
+    }
+  }
+
+  /* ---------- 新增背景特效：暗角聚光 / 激光扫过 / 网格脉冲 / 扫描线 / 流星 ---------- */
+  /* 静态：暗角聚光 */
+  html[data-effect-bg="vignette"] .nav-fx{
+    opacity:1;
+    background:radial-gradient(120% 95% at 50% 38%, transparent 42%, rgba(0,0,0,.24) 100%);
+  }
+  html[data-theme="dark"][data-effect-bg="vignette"] .nav-fx{
+    background:radial-gradient(120% 95% at 50% 36%, color-mix(in srgb, var(--accent) 10%, transparent) 6%, transparent 42%, rgba(0,0,0,.6) 100%);
+  }
+
+  /* 动态：激光扫过（多道斜向柔光束幕连续扫过，边缘羽化、中间带亮芯） */
+  html[data-effect-bg="laser"] .nav-fx{
+    opacity:1;
+    background:
+      radial-gradient(72% 58% at 50% 40%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 72%),
+      linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, transparent), transparent 42%);
+  }
+  html[data-effect-bg="laser"] .nav-fx i{
+    top:-25%;bottom:-25%;left:0;width:32vmax;height:auto;border-radius:0;opacity:0;
+    background:linear-gradient(90deg,
+      transparent 0%,
+      color-mix(in srgb, var(--accent) 12%, transparent) 24%,
+      color-mix(in srgb, var(--accent) 46%, transparent) 42%,
+      color-mix(in srgb, var(--accent) 72%, #fff) 50%,
+      color-mix(in srgb, var(--accent) 46%, transparent) 58%,
+      color-mix(in srgb, var(--accent) 12%, transparent) 76%,
+      transparent 100%);
+    will-change:transform,opacity;
+    animation:nav-fx-laser calc(10s * var(--anim-scale,1)) cubic-bezier(.45,0,.25,1) infinite;
+  }
+  html[data-effect-bg="laser"] .nav-fx i:nth-child(1){width:17vmax;margin-left:-8.5vmax;animation-delay:calc(-1.4s * var(--anim-scale,1))}
+  html[data-effect-bg="laser"] .nav-fx i:nth-child(2){width:34vmax;margin-left:-17vmax;animation-delay:calc(-4.8s * var(--anim-scale,1))}
+  html[data-effect-bg="laser"] .nav-fx i:nth-child(3){width:22vmax;margin-left:-11vmax;animation-delay:calc(-8.2s * var(--anim-scale,1))}
+  @keyframes nav-fx-laser{
+    0%{transform:translate3d(-34vw,0,0) skewX(-20deg);opacity:0}
+    10%{opacity:1}
+    84%{opacity:.92}
+    100%{transform:translate3d(136vw,0,0) skewX(-20deg);opacity:0}
+  }
+
+  /* 动态：网格脉冲（科技网格 + 扩散光波） */
+  html[data-effect-bg="gridpulse"] .nav-fx{opacity:1}
+  html[data-effect-bg="gridpulse"] .nav-fx::before{
+    content:"";position:absolute;inset:0;
+    background-image:
+      linear-gradient(color-mix(in srgb, var(--accent) 22%, transparent) 1px, transparent 1px),
+      linear-gradient(90deg, color-mix(in srgb, var(--accent) 22%, transparent) 1px, transparent 1px);
+    background-size:44px 44px;
+    -webkit-mask-image:radial-gradient(120% 96% at 50% 20%, #000 30%, transparent 82%);
+    mask-image:radial-gradient(120% 96% at 50% 20%, #000 30%, transparent 82%);
+    opacity:.85;
+  }
+  html[data-effect-bg="gridpulse"] .nav-fx::after{
+    content:"";position:absolute;inset:0;
+    background:radial-gradient(circle at 50% 20%, transparent 0 8%, color-mix(in srgb, var(--accent) 52%, transparent) 12%, transparent 17%);
+    transform-origin:50% 20%;
+    opacity:0;
+    animation:nav-fx-gridpulse calc(5.6s * var(--anim-scale,1)) ease-out infinite;
+  }
+  html[data-effect-bg="gridpulse"] .nav-fx i{display:none}
+  @keyframes nav-fx-gridpulse{
+    0%{transform:scale(.3);opacity:.9}
+    55%{opacity:.45}
+    100%{transform:scale(3.4);opacity:0}
+  }
+
+  /* 动态：扫描线（细亮线自上而下扫过 + 极淡横向扫描纹） */
+  html[data-effect-bg="scan"] .nav-fx{
+    opacity:1;
+    background:repeating-linear-gradient(0deg, color-mix(in srgb, var(--accent) 6%, transparent) 0 1px, transparent 1px 5px);
+  }
+  html[data-effect-bg="scan"] .nav-fx::after{
+    content:"";position:absolute;left:0;right:0;top:-10%;height:2px;opacity:0;
+    background:linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 85%, #fff) 50%, transparent);
+    box-shadow:0 0 16px 2px color-mix(in srgb, var(--accent) 45%, transparent);
+    animation:nav-fx-scan calc(7.6s * var(--anim-scale,1)) linear infinite;
+  }
+  html[data-effect-bg="scan"] .nav-fx i{display:none}
+  @keyframes nav-fx-scan{
+    0%{top:-4%;opacity:0}
+    5%{opacity:.9}
+    68%{opacity:.8}
+    70%{top:102%;opacity:0}
+    100%{top:102%;opacity:0}
+  }
+
+  /* 动态：流星（短拖尾光迹斜向划过，间歇出现） */
+  html[data-effect-bg="meteor"] .nav-fx{
+    opacity:1;
+    background-image:
+      radial-gradient(1.4px 1.4px at 22% 28%, color-mix(in srgb, var(--accent) 55%, #fff), transparent 62%),
+      radial-gradient(1.1px 1.1px at 74% 18%, color-mix(in srgb, var(--accent) 45%, #fff), transparent 62%),
+      radial-gradient(1.6px 1.6px at 58% 64%, color-mix(in srgb, var(--accent) 50%, #fff), transparent 62%),
+      radial-gradient(1.2px 1.2px at 86% 76%, color-mix(in srgb, var(--accent) 40%, #fff), transparent 62%);
+    background-size:220px 180px, 260px 220px, 300px 260px, 340px 300px;
+  }
+  html[data-effect-bg="meteor"] .nav-fx i{
+    top:2%;left:-10vw;width:150px;height:2px;border-radius:999px;opacity:0;
+    background:linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 72%, #fff));
+    box-shadow:0 0 10px color-mix(in srgb, var(--accent) 60%, transparent);
+    animation:nav-fx-meteor calc(4.6s * var(--anim-scale,1)) linear infinite;
+  }
+  html[data-effect-bg="meteor"] .nav-fx i:nth-child(1){top:0%;left:-8vw}
+  html[data-effect-bg="meteor"] .nav-fx i:nth-child(2){
+    top:-6%;left:24vw;width:120px;animation-delay:calc(-1.5s * var(--anim-scale,1));
+  }
+  html[data-effect-bg="meteor"] .nav-fx i:nth-child(3){
+    top:3%;left:54vw;width:132px;animation-delay:calc(-3.1s * var(--anim-scale,1));
+  }
+  @keyframes nav-fx-meteor{
+    0%{transform:translate3d(0,0,0) rotate(28deg) scaleX(.35);opacity:0}
+    5%{opacity:.95}
+    32%{transform:translate3d(34vw,26vh,0) rotate(28deg) scaleX(1);opacity:.88}
+    42%{transform:translate3d(40vw,31vh,0) rotate(28deg) scaleX(.55);opacity:0}
+    100%{transform:translate3d(40vw,31vh,0) rotate(28deg) scaleX(.55);opacity:0}
+  }
+
+  /* ---------- 新增交互样式：悬停扫光 / 流光描边 / 3D 倾斜 / 霓虹描边 ---------- */
+  /* 交互：悬停扫光（高光斜向掠过卡片） */
+  html[data-interactive="sheen"] .card{position:relative;isolation:isolate}
+  html[data-interactive="sheen"] .card::after{
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;
+    background:linear-gradient(105deg, transparent 33%, color-mix(in srgb, #fff 36%, transparent) 50%, transparent 67%);
+    background-size:240% 100%;background-position:130% 0;opacity:0;
+    transition:opacity calc(.15s * var(--anim-scale,1)) ease;
+  }
+  @media (hover:hover) and (pointer:fine){
+    html[data-interactive="sheen"] .card:hover::after{opacity:1;animation:nav-fx-sheen calc(.85s * var(--anim-scale,1)) ease-out}
+    html[data-interactive="sheen"] .card:hover{border-color:color-mix(in srgb, var(--accent) 42%, transparent)}
+  }
+  @keyframes nav-fx-sheen{
+    0%{background-position:130% 0}
+    100%{background-position:-30% 0}
+  }
+
+  /* 交互：流光描边（主色流光沿卡片边框环绕） */
+  @property --nav-bf-angle{syntax:"<angle>";inherits:false;initial-value:0deg}
+  html[data-interactive="borderflow"] .card{position:relative;isolation:isolate;border-color:transparent}
+  html[data-interactive="borderflow"] .card::before{
+    content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1.5px;pointer-events:none;z-index:0;
+    background:conic-gradient(from var(--nav-bf-angle,0deg), transparent 0deg 52%, color-mix(in srgb, var(--accent) 88%, transparent) 70%, transparent 86%);
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor;
+    mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite:exclude;
+    animation:nav-fx-borderflow calc(6s * var(--anim-scale,1)) linear infinite;
+  }
+  @keyframes nav-fx-borderflow{to{--nav-bf-angle:360deg}}
+
+  /* 交互：3D 倾斜（随指针位置透视倾斜 + 镜面高光） */
+  html[data-interactive="tilt"] .card{
+    position:relative;
+    isolation:isolate;
+    transform-style:preserve-3d;
+    transition:transform calc(.14s * var(--anim-scale,1)) cubic-bezier(.2,.7,.2,1), background-color .22s ease, border-color .22s ease, box-shadow .22s ease;
+    will-change:transform;
+  }
+  html[data-interactive="tilt"] .card::after{
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+    background:radial-gradient(150px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, #fff 46%, transparent), transparent 62%);
+    opacity:0;transition:opacity calc(.2s * var(--anim-scale,1)) ease;
+  }
+  @media (hover:hover) and (pointer:fine){
+    html[data-interactive="tilt"] .card:hover{
+      border-color:var(--card-hover-bd, color-mix(in srgb, var(--accent) 34%, transparent));
+      box-shadow:var(--card-hover-shadow, var(--hover)), 0 18px 34px -20px color-mix(in srgb, var(--accent) 62%, transparent);
+      transform:perspective(560px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateZ(14px) scale(1.025);
+    }
+    html[data-interactive="tilt"] .card:hover::after{opacity:1}
+  }
+
+  /* 交互：霓虹描边（常驻霓虹细边；悬停叠加呼吸光晕。光晕动画常驻在伪元素上、仅切换透明度，避免移出时重启动画而闪烁） */
+  html[data-interactive="neon"] .card{
+    position:relative;isolation:isolate;
+    border-color:color-mix(in srgb, var(--accent) 55%, transparent);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--accent) 32%, transparent),
+      0 0 calc(14px * var(--fx-glow,1)) -4px color-mix(in srgb, var(--accent) 55%, transparent),
+      inset 0 0 12px -10px color-mix(in srgb, var(--accent) 60%, transparent);
+  }
+  html[data-interactive="neon"] .card::after{
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent),
+      0 0 calc(20px * var(--fx-glow,1)) -2px color-mix(in srgb, var(--accent) 62%, transparent),
+      inset 0 0 16px -8px color-mix(in srgb, var(--accent) 62%, transparent);
+    opacity:0;
+    transition:opacity calc(.25s * var(--anim-scale,1)) ease;
+    animation:nav-fx-neon calc(2.2s * var(--anim-scale,1)) ease-in-out infinite alternate;
+  }
+  @media (hover:hover) and (pointer:fine){
+    html[data-interactive="neon"] .card:hover{border-color:color-mix(in srgb, var(--accent) 82%, transparent)}
+    html[data-interactive="neon"] .card:hover::after{opacity:1}
+    html[data-interactive="neon"] .card:hover .badge{
+      box-shadow:0 0 16px -1px color-mix(in srgb, var(--accent) 70%, transparent);
+    }
+  }
+  @keyframes nav-fx-neon{
+    from{
+      box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--accent) 36%, transparent),
+        0 0 calc(12px * var(--fx-glow,1)) -4px color-mix(in srgb, var(--accent) 50%, transparent),
+        inset 0 0 12px -10px color-mix(in srgb, var(--accent) 55%, transparent);
+    }
+    to{
+      box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent),
+        0 0 calc(28px * var(--fx-glow,1)) -2px color-mix(in srgb, var(--accent) 72%, transparent),
+        inset 0 0 16px -8px color-mix(in srgb, var(--accent) 70%, transparent);
+    }
+  }
+
+  /* ---------- 入场动效：淡入 / 上浮 / 逐项浮现 ---------- */
+  html[data-entrance="fade"] .card{animation:nav-fx-enter-fade calc(.5s * var(--anim-scale,1)) ease backwards}
+  html[data-entrance="rise"] .card{animation:nav-fx-enter-rise calc(.55s * var(--anim-scale,1)) cubic-bezier(.2,.7,.2,1) backwards}
+  html[data-entrance="stagger"] .card{
+    animation:nav-fx-enter-rise calc(.5s * var(--anim-scale,1)) cubic-bezier(.2,.7,.2,1) backwards;
+    animation-delay:calc(var(--i,0) * 28ms * var(--anim-scale,1));
+  }
+  @keyframes nav-fx-enter-fade{from{opacity:0}}
+  @keyframes nav-fx-enter-rise{from{opacity:0;transform:translateY(10px)}}
+
+  /* 减弱动态效果：保留基础颜色/透明度过渡，停用背景特效动画、悬停位移与图标跳动等大幅动态 */
+  html[data-motion="off"] .card:hover,
+  html[data-motion="off"] .nav-fx::before,
+  html[data-motion="off"] .nav-fx::after{transform:none;animation:none!important}
+  html[data-reduce-motion="on"]{scroll-behavior:auto}
+  html[data-reduce-motion="on"] .nav-fx,
+  html[data-reduce-motion="on"] .nav-fx::before,
+  html[data-reduce-motion="on"] .nav-fx::after,
+  html[data-reduce-motion="on"] .nav-fx i,
+  html[data-reduce-motion="on"] .card,
+  html[data-reduce-motion="on"] .card::before,
+  html[data-reduce-motion="on"] .card::after{animation:none!important;transition:none!important}
+  html[data-reduce-motion="on"] .card:hover{transform:none}
+  html[data-reduce-motion="on"] .card:hover .badge{transform:none;animation:none!important}
+  html[data-reduce-motion="on"] .card:hover .badge.ok img{transform:none}
+  html[data-reduce-motion="on"] .card:active{transform:none}
+  html[data-reduce-motion="on"] .badge img{transform:none!important}
+
   @media (prefers-reduced-motion:reduce){
-    *{transition:none!important}
+    *,*::before,*::after{transition:none!important;animation:none!important}
     html{scroll-behavior:auto}
   }
+  /* 减弱动态效果 / 关闭动效 / 系统减少动态效果：同时关闭背景模糊与滤镜模糊（省 GPU、进一步降低电流声），保留半透明底与高光描边 */
+  html[data-reduce-motion="on"] *,
+  html[data-reduce-motion="on"] *::before,
+  html[data-reduce-motion="on"] *::after,
+  html[data-motion="off"] *,
+  html[data-motion="off"] *::before,
+  html[data-motion="off"] *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;filter:none!important}
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;filter:none!important}
+  }
 </style>
+__NAV_CUSTOM_STYLE__
 </head>
 <body>
+
+<div class="nav-fx" id="navFx" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="nav-bgb" id="navBgBlur" aria-hidden="true"></div>
 
 <header>
   <div class="topbar">
@@ -659,7 +1029,7 @@
     </a>
     <div class="actions">
       <div class="palette-wrap">
-        <button class="ghost" id="paletteBtn" type="button" aria-label="切换配色" aria-haspopup="menu" aria-expanded="false">
+        <button class="ghost" id="paletteBtn" type="button" aria-label="切换样式" aria-haspopup="menu" aria-expanded="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.9 2-2 0-.6-.2-1.1-.6-1.5-.3-.4-.4-.8-.4-1.3 0-1 .8-1.7 1.7-1.7H17a4 4 0 0 0 4-4c0-4.4-4-7.5-9-7.5Z"></path>
             <circle cx="7.6" cy="11.4" r="1.1" fill="currentColor" stroke="none"></circle>
@@ -668,7 +1038,7 @@
             <circle cx="17.2" cy="11.2" r="1.1" fill="currentColor" stroke="none"></circle>
           </svg>
         </button>
-        <div class="palette-menu" id="paletteMenu" role="menu" aria-label="预设配色"></div>
+        <div class="palette-menu" id="paletteMenu" role="menu" aria-label="选择样式"></div>
       </div>
       <button class="ghost" id="theme" type="button" aria-label="切换主题">
         <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -741,43 +1111,18 @@ __NAV_SITE_GROUPS__
 
 <footer id="siteFooter">__NAV_FOOTER__</footer>
 
-<div class="modal-mask" id="customModal" hidden>
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="customTitle">
-    <div class="modal-head">
-      <h3 id="customTitle">自定义配色</h3>
-      <button class="modal-close" id="customClose" type="button" aria-label="关闭自定义配色">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg>
-      </button>
-    </div>
-    <p class="modal-tip">调整浅色与深色模式下的主色和背景，只保存在本机浏览器，不影响其他设备。</p>
-    <div class="color-group">
-      <span class="grp-title">浅色模式</span>
-      <div class="color-grid">
-        <label class="color-field"><span>主色</span><div class="cf-wrap"><input type="color" id="cAccent" aria-label="浅色主色"><code></code></div></label>
-        <label class="color-field"><span>背景上</span><div class="cf-wrap"><input type="color" id="cBgTop" aria-label="浅色背景上"><code></code></div></label>
-        <label class="color-field"><span>背景下</span><div class="cf-wrap"><input type="color" id="cBgBottom" aria-label="浅色背景下"><code></code></div></label>
-      </div>
-    </div>
-    <div class="color-group">
-      <span class="grp-title">深色模式</span>
-      <div class="color-grid">
-        <label class="color-field"><span>主色</span><div class="cf-wrap"><input type="color" id="cAccentDark" aria-label="深色主色"><code></code></div></label>
-        <label class="color-field"><span>背景上</span><div class="cf-wrap"><input type="color" id="cBgTopDark" aria-label="深色背景上"><code></code></div></label>
-        <label class="color-field"><span>背景下</span><div class="cf-wrap"><input type="color" id="cBgBottomDark" aria-label="深色背景下"><code></code></div></label>
-      </div>
-    </div>
-    <div class="modal-foot">
-      <button class="mbtn" id="customCancel" type="button">取消</button>
-      <button class="mbtn primary" id="customApply" type="button">应用</button>
-    </div>
-  </div>
-</div>
-
+<script type="application/json" id="navDesignData">__NAV_DESIGN_DATA__</script>
 <script>
 /* ---------- 主题与配色 ---------- */
 const root = document.documentElement;
 const IN_FRAME = window.self !== window.top;  // 后台预览的 iframe 里不读写访客选择
 const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
+const systemDark = () => matchMedia('(prefers-color-scheme: dark)').matches;
+/* 主题默认的深浅模式：light / dark 直接取，system（或缺失）按系统偏好 */
+function themeModeOf(t){
+  const dm = t && t.defaultMode;
+  return dm === 'light' || dm === 'dark' ? dm : (systemDark() ? 'dark' : 'light');
+}
 /* 站点主题的默认深浅模式由服务端输出在 <html data-default-mode> 上（system 时按系统偏好） */
 const siteDefaultMode = root.dataset.defaultMode === 'light' || root.dataset.defaultMode === 'dark' ? root.dataset.defaultMode : 'system';
 const savedTheme = IN_FRAME ? null : localStorage.getItem('nav-theme');
@@ -790,125 +1135,42 @@ document.getElementById('theme').addEventListener('click', () => {
   applyThemeState();
 });
 
-/* 站点主题（管理员在后台「主题」页配置）由服务端直接输出为 CSS 变量；访客的调色板只做本机覆盖：
-   选择预设或自定义配色写入 localStorage（nav-device-theme），不写服务器；站长可在主题里关闭本机覆盖。
-   allowVisitorOverride=false 时忽略本机偏好但不清除已有值，重新打开开关后原样恢复。 */
-function overrideAllowed(){ return root.dataset.allowOverride !== 'false'; }
+/* 访客调色板：只列出后台「页面设计」中已保存的样式，选择只写入访客本机 localStorage，
+   不会改动后台配置；后台没有保存任何设计时提示到后台设计样式。 */
+const PALETTE_KEY = 'nav-design';
+const CONSOLE_DESIGNS_URL = location.pathname.replace(/\/nav\/?$/, '') + '/console/nav?tab=designs';
 let liveTheme = null;   // 后台预览 iframe 里由 postMessage 实时推送的未保存主题
-const COLOR_KEYS = ['accent','bgTop','bgBottom','accentDark','bgTopDark','bgBottomDark'];
-const PRESETS = [
-  { id: 'mist',   name: '晨雾蓝', accent: '#3b5bfd', bgTop: '#f8fbff', bgBottom: '#e3e9f4', accentDark: '#8496ff', bgTopDark: '#101319', bgBottomDark: '#0d1016' },
-  { id: 'mint',   name: '薄荷青', accent: '#0d9488', bgTop: '#f5fdfc', bgBottom: '#dff0ef', accentDark: '#5fd6cb', bgTopDark: '#0d1514', bgBottomDark: '#091110' },
-  { id: 'forest', name: '森林绿', accent: '#12925f', bgTop: '#f6fdf9', bgBottom: '#e0eee6', accentDark: '#66d9a5', bgTopDark: '#0e1512', bgBottomDark: '#0a100d' },
-  { id: 'violet', name: '藕荷紫', accent: '#7c5cf5', bgTop: '#fbf9ff', bgBottom: '#eae4f7', accentDark: '#b3a0ff', bgTopDark: '#14111c', bgBottomDark: '#0e0b13' },
-  { id: 'peach',  name: '暖桃橙', accent: '#dd5f38', bgTop: '#fff9f5', bgBottom: '#f7e7dc', accentDark: '#ff9c78', bgTopDark: '#17120f', bgBottomDark: '#110d0b' },
-  { id: 'sand',   name: '暖沙米', accent: '#b8730c', bgTop: '#fffdf6', bgBottom: '#f2ead8', accentDark: '#e6b25e', bgTopDark: '#16130e', bgBottomDark: '#100e0a' },
-  { id: 'berry',  name: '暮光粉', accent: '#d9437c', bgTop: '#fff8fb', bgBottom: '#f7e3ed', accentDark: '#ff8fb5', bgTopDark: '#170f13', bgBottomDark: '#110a0d' },
-  { id: 'slate',  name: '石墨灰', accent: '#4b5563', bgTop: '#fbfbfc', bgBottom: '#e8eaf0', accentDark: '#9aa4b2', bgTopDark: '#121316', bgBottomDark: '#0b0c0e' }
-];
-const DEFAULT_COLORS = PRESETS[0];
-const customPalette = {
-  id: 'custom', name: '自定义',
-  accent: DEFAULT_COLORS.accent,
-  bgTop: DEFAULT_COLORS.bgTop,
-  bgBottom: DEFAULT_COLORS.bgBottom,
-  accentDark: DEFAULT_COLORS.accentDark,
-  bgTopDark: DEFAULT_COLORS.bgTopDark,
-  bgBottomDark: DEFAULT_COLORS.bgBottomDark
-};
-const PALETTES = [...PRESETS, customPalette];
-const DEVICE_KEY = 'nav-device-theme';
+
+function readDesignData(){
+  try {
+    const el = document.getElementById('navDesignData');
+    const data = el ? JSON.parse(el.textContent || '{}') : {};
+    return {
+      site: data && typeof data.site === 'object' ? data.site : null,
+      designs: Array.isArray(data && data.designs) ? data.designs.filter(d => d && typeof d.id === 'string' && d.theme) : []
+    };
+  } catch (err){ return { site: null, designs: [] }; }
+}
+const DESIGN_DATA = readDesignData();
+const DESIGNS = DESIGN_DATA.designs;
+const SITE_THEME = DESIGN_DATA.site;
 
 function isHex(v){ return /^#[0-9a-f]{6}$/i.test(String(v || '')); }
-function normalizeColors(src){
-  const out = {};
-  COLOR_KEYS.forEach(k => { out[k] = src && isHex(src[k]) ? String(src[k]).toLowerCase() : null; });
-  return COLOR_KEYS.every(k => out[k]) ? out : null;
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 }
 
-let devicePref = null;     // 本机偏好：null=使用默认配色；{mode:'preset',id}；{mode:'custom',colors}
-
-/* 调色板里的「自定义」色块：本机自定义过就显示本机颜色，否则显示默认配色 */
-function syncCustomPalette(){
-  COLOR_KEYS.forEach(k => {
-    const v = devicePref && devicePref.mode === 'custom' ? devicePref.colors[k] : DEFAULT_COLORS[k];
-    if (isHex(v)) customPalette[k] = String(v).toLowerCase();
-  });
-}
-
-function readDevicePref(){
-  if (!overrideAllowed()) return null;   // 站长关闭本机覆盖：忽略已存偏好，但不删除
+/* 访客本机选择的页面设计 id（仅存本机浏览器） */
+function readDesignPref(){
+  if (IN_FRAME) return '';
   try {
-    const raw = localStorage.getItem(DEVICE_KEY);
-    if (raw){
-      const p = JSON.parse(raw);
-      if (p && p.mode === 'preset' && PRESETS.some(x => x.id === p.id)) return { mode: 'preset', id: p.id };
-      if (p && p.mode === 'custom'){
-        const colors = normalizeColors(p.colors);
-        if (colors) return { mode: 'custom', colors };
-      }
-      return null;
-    }
-    // 兼容旧版键：旧版把选中的预设 id 存在 nav-palette-v2
-    const legacy = localStorage.getItem('nav-palette-v2');
-    if (legacy && PRESETS.some(x => x.id === legacy)) return { mode: 'preset', id: legacy };
-  } catch (err) { /* 存储不可用时使用默认配色 */ }
-  return null;
+    const id = localStorage.getItem(PALETTE_KEY) || '';
+    return DESIGNS.some(d => d.id === id) ? id : '';
+  } catch (err){ return ''; }
 }
-function writeDevicePref(p){
-  if (IN_FRAME) return;
-  try {
-    if (p) localStorage.setItem(DEVICE_KEY, JSON.stringify(p));
-    else localStorage.removeItem(DEVICE_KEY);
-  } catch (err) { /* 忽略存储异常 */ }
-}
-function colorsOfPref(p){
-  if (!p) return null;
-  if (p.mode === 'preset') return PRESETS.find(x => x.id === p.id) || null;
-  return p.colors;
-}
-function activePaletteId(){
-  if (devicePref && devicePref.mode === 'preset') return devicePref.id;
-  if (devicePref && devicePref.mode === 'custom') return 'custom';
-  return currentPaletteId() || 'custom';
-}
-
-function applyColors(c){
-  if (!c) return;
-  const st = root.style;
-  const dark = root.dataset.theme === 'dark';
-  const accent = dark ? c.accentDark : c.accent;
-  st.setProperty('--accent-light', c.accent);
-  st.setProperty('--accent-dark', c.accentDark);
-  st.setProperty('--accent', accent);
-  st.setProperty('--accent-soft', 'color-mix(in srgb, ' + accent + ' ' + (dark ? 14 : 10) + '%, transparent)');
-  st.setProperty('--g-light-a', c.bgTop);
-  st.setProperty('--g-light-b', c.bgBottom);
-  st.setProperty('--g-dark-a', c.bgTopDark);
-  st.setProperty('--g-dark-b', c.bgBottomDark);
-  st.setProperty('--bg-fallback', dark ? c.bgBottomDark : c.bgTop);
-}
-
-function resetColors(){
-  ['--accent-light','--accent-dark','--accent','--accent-soft','--g-light-a','--g-light-b','--g-dark-a','--g-dark-b','--bg-fallback']
-    .forEach(k => root.style.removeProperty(k));
-}
-
-/* 访客本机偏好覆盖服务端主题（未开启覆盖或没有偏好时清掉内联覆盖，回到服务端主题） */
-function applyThemeState(){
-  if (liveTheme){ applyLiveTheme(liveTheme); return; }
-  const c = colorsOfPref(devicePref);
-  if (c) applyColors(c); else resetColors();
-}
-
-/* 当前生效的颜色与哪套预设一致（用于高亮调色板），都不匹配时返回空 */
-function currentPaletteId(){
-  const cs = getComputedStyle(root);
-  const val = k => cs.getPropertyValue(k).trim().toLowerCase();
-  const cur = [val('--accent-light'), val('--g-light-a'), val('--g-light-b'), val('--accent-dark'), val('--g-dark-a'), val('--g-dark-b')];
-  const hit = PALETTES.find(p => [p.accent, p.bgTop, p.bgBottom, p.accentDark, p.bgTopDark, p.bgBottomDark]
-    .every((v, i) => v.toLowerCase() === cur[i]));
-  return hit ? hit.id : '';
+let visitorDesignId = readDesignPref();
+function visitorDesign(){
+  return visitorDesignId ? DESIGNS.find(d => d.id === visitorDesignId) || null : null;
 }
 
 /* ---------- 站点主题（后台实时预览 + 与后台一致的映射规则） ---------- */
@@ -931,15 +1193,77 @@ const DENSITY_VARS = {
   normal: ['16px 20px 20px', '54px', '7px'],
   cozy: ['20px 26px 26px', '62px', '10px']
 };
+const THEME_PROPS = [
+  '--accent-light','--accent-dark','--accent','--accent-soft',
+  '--g-light-a','--g-light-b','--g-dark-a','--g-dark-b','--bg-fallback',
+  '--panel-radius','--card-radius','--badge-radius','--panel-pad','--card-min-h','--grid-gap',
+  '--cols','--page-max','--card-bg','--card-bd','--card-blur','--card-shadow','--card-gloss','--card-hover-bg','--card-hover-bd','--card-hover-shadow','--bg-pattern','--bg-pattern-size','--bg-grad','--bg-grad-dark','--font-body'
+];
+const INITIAL_ATTRS = {
+  motion: root.dataset.motion || '',
+  reduceMotion: root.dataset.reduceMotion || '',
+  search: root.dataset.search || '',
+  defaultMode: root.dataset.defaultMode || '',
+  effectBg: root.dataset.effectBg || '',
+  interactive: root.dataset.interactive || '',
+  speed: root.dataset.speed || '',
+  fxIntensity: root.dataset.fxIntensity || '',
+  entrance: root.dataset.entrance || '',
+  card: root.dataset.card || ''
+};
+const FX_BGS = ['mesh','bokeh','vignette','flow','blobs','aurora','particles','laser','gridpulse','scan','meteor'];
+const INTERACTIVES = ['lift','spotlight','glow','sheen','borderflow','tilt','neon'];
+const SPEEDS = ['slow','fast'];
+const FX_INTENSITIES = ['subtle','bold'];
+const ENTRANCES = ['fade','rise','stagger'];
+const SERVER_STYLE = document.getElementById('nav-custom-css');
+let liveCssEl = null;
+let lastCustomJs = null;
 
 function hexOr(v, fallback){ return isHex(v) ? String(v).toLowerCase() : fallback; }
 
+/* 自定义 CSS / JavaScript（管理员在页面设计「代码」中编写；前台与后台预览同步生效） */
+function applyCustomCode(t){
+  const css = t && typeof t.customCss === 'string' ? t.customCss : '';
+  const js = t && typeof t.customJs === 'string' ? t.customJs : '';
+  if (SERVER_STYLE) SERVER_STYLE.disabled = true;
+  if (css.trim()){
+    if (!liveCssEl){
+      liveCssEl = document.createElement('style');
+      liveCssEl.id = 'nav-custom-css-live';
+      document.head.appendChild(liveCssEl);
+    }
+    if (liveCssEl.textContent !== css) liveCssEl.textContent = css;
+  } else if (liveCssEl && liveCssEl.parentNode){
+    liveCssEl.parentNode.removeChild(liveCssEl);
+    liveCssEl = null;
+  }
+  if (js !== lastCustomJs){
+    lastCustomJs = js;
+    const old = document.getElementById('nav-custom-js-live');
+    if (old) old.remove();
+    // 后台预览 iframe 内不执行自定义 JavaScript（与保存后正式页一致；也避免同源上下文风险）
+    if (js.trim() && !IN_FRAME){
+      const s = document.createElement('script');
+      s.id = 'nav-custom-js-live';
+      s.textContent = js;
+      document.body.appendChild(s);
+    }
+  }
+}
+function restoreCustomCode(){
+  if (liveCssEl && liveCssEl.parentNode){ liveCssEl.parentNode.removeChild(liveCssEl); liveCssEl = null; }
+  if (SERVER_STYLE) SERVER_STYLE.disabled = false;
+  const old = document.getElementById('nav-custom-js-live');
+  if (old) old.remove();
+  lastCustomJs = SITE_THEME && typeof SITE_THEME.customJs === 'string' ? SITE_THEME.customJs : null;
+}
+
 /* 把主题对象按与 NavRender.themeCSS 相同的规则写成根元素的内联变量；非法值回落默认 */
-function applyLiveTheme(t){
-  liveTheme = t && typeof t === 'object' ? t : null;
+function applyThemeVars(t){
   const st = root.style;
-  const lightSrc = (liveTheme && liveTheme.light) || {};
-  const darkSrc = (liveTheme && liveTheme.dark) || {};
+  const lightSrc = (t && t.light) || {};
+  const darkSrc = (t && t.dark) || {};
   const light = { accent: hexOr(lightSrc.accent, THEME_DEFAULT_COLORS_LIGHT.accent), bgTop: hexOr(lightSrc.bgTop, THEME_DEFAULT_COLORS_LIGHT.bgTop), bgBottom: hexOr(lightSrc.bgBottom, THEME_DEFAULT_COLORS_LIGHT.bgBottom) };
   const dark = { accent: hexOr(darkSrc.accent, THEME_DEFAULT_COLORS_DARK.accent), bgTop: hexOr(darkSrc.bgTop, THEME_DEFAULT_COLORS_DARK.bgTop), bgBottom: hexOr(darkSrc.bgBottom, THEME_DEFAULT_COLORS_DARK.bgBottom) };
   const isDark = root.dataset.theme === 'dark';
@@ -967,11 +1291,31 @@ function applyLiveTheme(t){
   st.setProperty('--page-max', maxW + 'px');
   const card = t && t.card;
   let cardBg = 'color-mix(in srgb, var(--text) 3.2%, transparent)', cardBd = 'transparent';
+  let cardBlur = 'none', cardShadow = 'none', cardGloss = 'none';
+  let cardHoverBg = 'color-mix(in srgb, var(--accent) 9%, var(--surface))';
+  let cardHoverBd = 'color-mix(in srgb, var(--accent) 26%, transparent)';
+  let cardHoverShadow = 'var(--hover)';
   if (card === 'outline'){ cardBg = 'transparent'; cardBd = 'var(--line)'; }
   else if (card === 'solid'){ cardBg = 'var(--surface)'; cardBd = 'var(--line)'; }
   else if (card === 'ghost'){ cardBg = 'transparent'; cardBd = 'transparent'; }
+  else if (card === 'glass'){
+    cardBg = 'color-mix(in srgb, var(--surface) 28%, transparent)';
+    cardBd = 'color-mix(in srgb, #ffffff 55%, transparent)';
+    cardBlur = 'none';
+    cardShadow = 'inset 0 1px 1px rgba(255,255,255,.62), inset 0 -1px 1px rgba(255,255,255,.18), inset 0 0 22px rgba(255,255,255,.08), 0 12px 28px -18px rgba(15,23,42,.42)';
+    cardGloss = 'linear-gradient(135deg, rgba(255,255,255,.42) 0%, rgba(255,255,255,.1) 26%, rgba(255,255,255,0) 55%, rgba(255,255,255,.14) 100%)';
+    cardHoverBg = 'color-mix(in srgb, var(--accent) 14%, color-mix(in srgb, var(--surface) 40%, transparent))';
+    cardHoverBd = 'color-mix(in srgb, var(--accent) 32%, #ffffff)';
+    cardHoverShadow = 'inset 0 1px 1px rgba(255,255,255,.72), inset 0 -1px 1px rgba(255,255,255,.22), inset 0 0 22px rgba(255,255,255,.1), 0 14px 30px -18px color-mix(in srgb, var(--accent) 55%, transparent)';
+  }
   st.setProperty('--card-bg', cardBg);
   st.setProperty('--card-bd', cardBd);
+  st.setProperty('--card-blur', cardBlur);
+  st.setProperty('--card-shadow', cardShadow);
+  st.setProperty('--card-gloss', cardGloss);
+  st.setProperty('--card-hover-bg', cardHoverBg);
+  st.setProperty('--card-hover-bd', cardHoverBd);
+  st.setProperty('--card-hover-shadow', cardHoverShadow);
   const bg = t && t.background;
   let pattern = 'none', patternSize = 'auto, auto, auto', grad = '', gradDark = '';
   if (bg === 'grid'){
@@ -993,11 +1337,63 @@ function applyLiveTheme(t){
   st.setProperty('--bg-grad-dark', gradDark);
   st.setProperty('--font-body', THEME_FONTS[t && t.font] || THEME_FONTS.system);
   root.dataset.motion = t && t.motion === false ? 'off' : '';
+  if (t && t.reduceMotion === true) root.dataset.reduceMotion = 'on'; else delete root.dataset.reduceMotion;
   root.dataset.search = t && t.showSearch === false ? 'off' : '';
-  root.dataset.allowOverride = t && t.allowVisitorOverride === false ? 'false' : '';
-  // 预览里的「默认深浅」同样实时反映：跟随系统时移除属性，light/dark 时写入
   if (t && (t.defaultMode === 'light' || t.defaultMode === 'dark')) root.dataset.defaultMode = t.defaultMode;
   else delete root.dataset.defaultMode;
+  if (t && FX_BGS.includes(t.effectBg)) root.dataset.effectBg = t.effectBg; else delete root.dataset.effectBg;
+  if (t && INTERACTIVES.includes(t.interactive)) root.dataset.interactive = t.interactive; else delete root.dataset.interactive;
+  if (t && SPEEDS.includes(t.speed)) root.dataset.speed = t.speed; else delete root.dataset.speed;
+  const prevEntrance = root.dataset.entrance || '';
+  if (t && FX_INTENSITIES.includes(t.fxIntensity)) root.dataset.fxIntensity = t.fxIntensity; else delete root.dataset.fxIntensity;
+  if (t && ENTRANCES.includes(t.entrance)) root.dataset.entrance = t.entrance; else delete root.dataset.entrance;
+  if ((root.dataset.entrance || '') !== prevEntrance) replayEntrance();
+  if (t && t.card === 'glass') root.dataset.card = 'glass'; else delete root.dataset.card;
+  applyCustomCode(t);
+}
+
+function resetThemeVars(){
+  THEME_PROPS.forEach(k => root.style.removeProperty(k));
+  if (INITIAL_ATTRS.motion) root.dataset.motion = INITIAL_ATTRS.motion; else delete root.dataset.motion;
+  if (INITIAL_ATTRS.reduceMotion) root.dataset.reduceMotion = INITIAL_ATTRS.reduceMotion; else delete root.dataset.reduceMotion;
+  if (INITIAL_ATTRS.search) root.dataset.search = INITIAL_ATTRS.search; else delete root.dataset.search;
+  if (INITIAL_ATTRS.defaultMode) root.dataset.defaultMode = INITIAL_ATTRS.defaultMode; else delete root.dataset.defaultMode;
+  if (INITIAL_ATTRS.effectBg) root.dataset.effectBg = INITIAL_ATTRS.effectBg; else delete root.dataset.effectBg;
+  if (INITIAL_ATTRS.interactive) root.dataset.interactive = INITIAL_ATTRS.interactive; else delete root.dataset.interactive;
+  if (INITIAL_ATTRS.speed) root.dataset.speed = INITIAL_ATTRS.speed; else delete root.dataset.speed;
+  if (INITIAL_ATTRS.fxIntensity) root.dataset.fxIntensity = INITIAL_ATTRS.fxIntensity; else delete root.dataset.fxIntensity;
+  if (INITIAL_ATTRS.entrance) root.dataset.entrance = INITIAL_ATTRS.entrance; else delete root.dataset.entrance;
+  if (INITIAL_ATTRS.card) root.dataset.card = INITIAL_ATTRS.card; else delete root.dataset.card;
+  restoreCustomCode();
+}
+
+function applyLiveTheme(t){
+  liveTheme = t && typeof t === 'object' ? t : null;
+  applyThemeVars(liveTheme || SITE_THEME || {});
+}
+
+/* 入场动效：给每张卡片写入序号（供 stagger 逐项浮现使用），并在主题切换入场方式时重播 */
+function setStaggerIndexes(){
+  document.querySelectorAll('.grid').forEach(grid => {
+    [...grid.querySelectorAll('.card')].forEach((card, i) => card.style.setProperty('--i', String(i % 24)));
+  });
+}
+function replayEntrance(){
+  if (!root.dataset.entrance) return;
+  document.querySelectorAll('.grid .card').forEach(card => {
+    card.style.animation = 'none';
+    void card.offsetWidth;
+    card.style.animation = '';
+  });
+}
+setStaggerIndexes();
+
+/* 访客本机选择优先于站点主题，但不会影响后台配置 */
+function applyThemeState(){
+  if (liveTheme){ applyThemeVars(liveTheme); return; }
+  if (IN_FRAME) return;
+  const d = visitorDesign();
+  if (d) applyThemeVars(d.theme); else resetThemeVars();
 }
 
 /* 后台预览：同步网站 Logo、标题与页脚 */
@@ -1052,11 +1448,12 @@ function applyLiveBrand(s){
   const img = document.getElementById('brandLogo');
   if (img && img.getAttribute('src') !== logo) img.src = logo;
   const fav = document.getElementById('favicon');
-  if (fav) fav.href = logo;
+  // favicon 指向 data URI 时重复赋值会触发浏览器重新解析整张图片；仅在变化时写入
+  if (fav && fav.getAttribute('href') !== logo) fav.href = logo;
   if (s.title){
     document.title = s.title;
     const bn = document.getElementById('brandName');
-    if (bn) bn.textContent = s.title;
+    if (bn && bn.textContent !== s.title) bn.textContent = s.title;
   }
   if (typeof s.footer === 'string'){
     renderFooter(document.getElementById('siteFooter'), s.footer);
@@ -1075,7 +1472,7 @@ function applyLiveBrand(s){
   if (typeof s.showModes === 'boolean') setModesVisible(s.showModes);
 }
 
-/* 后台实时预览：同步标题、Logo、页脚、时钟开关与主题（含未保存的 theme 与预览深浅模式） */
+/* 后台实时预览：同步标题、Logo、页脚、时钟开关与主题（含未保存的 theme、自定义 CSS/JS 与预览深浅模式） */
 window.addEventListener('message', e => {
   if (e.origin !== location.origin) return;
   if (!e.data || e.data.type !== 'nav-theme') return;
@@ -1084,24 +1481,42 @@ window.addEventListener('message', e => {
   if (e.data.previewMode === 'light' || e.data.previewMode === 'dark'){
     root.dataset.theme = e.data.previewMode;
     applyThemeState();
+  } else if (e.data.previewMode === 'system'){
+    root.dataset.theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    applyThemeState();
   }
 });
 
-/* ---------- 调色板 ---------- */
+/* ---------- 调色板：站点默认 + 后台已保存的页面设计 ---------- */
 const paletteBtn = document.getElementById('paletteBtn');
 const paletteMenu = document.getElementById('paletteMenu');
 
+function paletteSwatch(t){
+  const l = (t && t.light) || {};
+  const accent = hexOr(l.accent, '#3b5bfd'), bgTop = hexOr(l.bgTop, '#f8fbff'), bgBottom = hexOr(l.bgBottom, '#e3e9f4');
+  return '<span class="sw" style="background:linear-gradient(160deg,' + bgTop + ',' + bgBottom + ')"><b style="background:' + accent + '"></b></span>';
+}
+
 function renderPaletteMenu(){
-  paletteMenu.innerHTML = PALETTES.map(p => `
-  <button class="pal" type="button" data-palette="${p.id}" role="menuitemradio" aria-checked="false" title="${p.name}">
-    <span class="sw" style="background:linear-gradient(160deg,${p.bgTop},${p.bgBottom})"><b style="background:${p.accent}"></b></span>
-    <span class="lab">${p.name}</span>
-  </button>`).join('');
+  paletteMenu.classList.toggle('is-empty', !DESIGNS.length);
+  if (!DESIGNS.length){
+    paletteMenu.innerHTML = '<div class="palette-empty" role="note"><strong>暂无可切换的主题</strong><span>请到后台「页面设计」中设计并保存</span></div>';
+    return;
+  }
+  const rows = [];
+  rows.push('<button class="pal" type="button" data-palette="" role="menuitemradio" aria-checked="false" title="站点默认样式">' + paletteSwatch(SITE_THEME) +
+    '<span class="paltxt"><span class="lab">站点默认</span><span class="paldesc">站长当前启用的样式</span></span></button>');
+  DESIGNS.forEach(d => {
+    const desc = d.description ? '<span class="paldesc">' + esc(d.description) + '</span>' : '';
+    rows.push('<button class="pal" type="button" data-palette="' + esc(d.id) + '" role="menuitemradio" aria-checked="false" title="' + esc(d.description || d.name) + '">' +
+      paletteSwatch(d.theme) + '<span class="paltxt"><span class="lab">' + esc(d.name) + '</span>' + desc + '</span></button>');
+  });
+  paletteMenu.innerHTML = rows.join('');
 }
 
 function markPalette(id){
   [...paletteMenu.querySelectorAll('.pal')].forEach(el =>
-    el.setAttribute('aria-checked', String(el.dataset.palette === id)));
+    el.setAttribute('aria-checked', String((el.dataset.palette || '') === (id || ''))));
 }
 renderPaletteMenu();
 
@@ -1112,16 +1527,38 @@ if (!IN_FRAME){
   if (b && f && b.getAttribute('src')) f.href = b.src;
 }
 
-/* 选择预设：只保存到本机，不写入服务器 */
-function selectPalette(id, persist){
-  const p = PRESETS.find(x => x.id === id);
-  if (!p) return;
-  if (!overrideAllowed()) return;   // 站长禁止本机覆盖时忽略
-  devicePref = { mode: 'preset', id };
-  if (persist) writeDevicePref(devicePref);
-  syncCustomPalette();
-  applyColors(p);
-  markPalette(id);
+/* 选择主题时按该主题的默认深浅自动切换：light / dark 直接切换并记入本机，system 清除记录改为跟随系统 */
+function applyThemeMode(t, persist){
+  root.dataset.theme = themeModeOf(t);
+  if (!persist || IN_FRAME) return;
+  const dm = t && t.defaultMode;
+  try {
+    if (dm === 'light' || dm === 'dark') localStorage.setItem('nav-theme', dm);
+    else localStorage.removeItem('nav-theme');
+  } catch (err){ /* 忽略存储异常 */ }
+}
+
+/* 当前应显示的深浅：访客手动切换过优先，否则按所选主题（无则站点主题）的默认 */
+function resolveThemeMode(){
+  const saved = IN_FRAME ? null : localStorage.getItem('nav-theme');
+  if (saved === 'light' || saved === 'dark') return saved;
+  const d = visitorDesign();
+  return themeModeOf(d ? d.theme : SITE_THEME);
+}
+
+/* 选择样式：只保存到访客本机，不写入服务器，也不改变后台启用的样式 */
+function selectDesign(id){
+  if (IN_FRAME) return;
+  if (id && !DESIGNS.some(d => d.id === id)) return;
+  visitorDesignId = id || '';
+  try {
+    if (visitorDesignId) localStorage.setItem(PALETTE_KEY, visitorDesignId);
+    else localStorage.removeItem(PALETTE_KEY);
+  } catch (err){ /* 忽略存储异常 */ }
+  const d = visitorDesign();
+  applyThemeMode(d ? d.theme : SITE_THEME, true);
+  applyThemeState();
+  markPalette(visitorDesignId);
 }
 
 function openPalette(open){
@@ -1141,20 +1578,17 @@ paletteBtn.addEventListener('keydown', e => {
   if (e.key === 'ArrowDown'){ e.preventDefault(); openPalette(true); }
 });
 paletteMenu.addEventListener('click', e => {
+  // 点击面板内部（包括无主题时的提示框）不触发全局的关闭逻辑，文本框不会消失
+  e.stopPropagation();
   const btn = e.target.closest('.pal');
   if (!btn) return;
-  const id = btn.dataset.palette;
-  if (id === 'custom'){
-    openPalette(false);
-    openCustomModal();
-    return;
-  }
-  selectPalette(id, true);
+  selectDesign(btn.dataset.palette || '');
   openPalette(false);
   paletteBtn.focus();
 });
 paletteMenu.addEventListener('keydown', e => {
   const items = [...paletteMenu.querySelectorAll('.pal')];
+  if (!items.length) return;
   const i = items.indexOf(document.activeElement);
   if (e.key === 'ArrowRight' || e.key === 'ArrowDown'){
     e.preventDefault();
@@ -1169,21 +1603,38 @@ paletteMenu.addEventListener('keydown', e => {
   }
 });
 
-// 初始化：后台预览 iframe 内不读本机偏好（展示站点主题）；前台访客读取本机偏好，未选过时使用站点主题
-devicePref = IN_FRAME ? null : readDevicePref();
-syncCustomPalette();
-renderPaletteMenu();
+// 初始化：后台预览 iframe 内不读本机偏好（展示站点主题）；前台访客读取本机选择，未选过时使用站点主题
+if (!IN_FRAME){
+  const prefDesign = visitorDesign();
+  if (prefDesign && !savedTheme) root.dataset.theme = themeModeOf(prefDesign.theme);
+}
 applyThemeState();
-markPalette(activePaletteId());
+markPalette(visitorDesignId);
 
-// 其他标签页修改了本机配色时实时同步
+// 其他标签页修改了本机样式选择或深浅切换时实时同步
 window.addEventListener('storage', e => {
-  if (e.key !== DEVICE_KEY) return;
-  devicePref = IN_FRAME ? null : readDevicePref();
-  syncCustomPalette();
-  renderPaletteMenu();
+  if (IN_FRAME) return;
+  if (e.key === PALETTE_KEY){
+    visitorDesignId = readDesignPref();
+    const d = visitorDesign();
+    applyThemeMode(d ? d.theme : SITE_THEME, false);
+    applyThemeState();
+    markPalette(visitorDesignId);
+  } else if (e.key === 'nav-theme'){
+    root.dataset.theme = resolveThemeMode();
+    applyThemeState();
+  }
+});
+
+// 系统深浅变化：当前展示的主题为 system（且未被手动切换固定）时跟随
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  if (IN_FRAME) return;
+  const saved = localStorage.getItem('nav-theme');
+  if (saved === 'light' || saved === 'dark') return;
+  const next = resolveThemeMode();
+  if (root.dataset.theme === next) return;
+  root.dataset.theme = next;
   applyThemeState();
-  markPalette(activePaletteId());
 });
 
 /* ---------- 时间 ---------- */
@@ -1360,67 +1811,6 @@ document.addEventListener('click', () => {
   openPalette(false);
 });
 
-/* ---------- 自定义配色弹窗 ---------- */
-const customModal = document.getElementById('customModal');
-const colorInputs = {
-  accent: document.getElementById('cAccent'),
-  bgTop: document.getElementById('cBgTop'),
-  bgBottom: document.getElementById('cBgBottom'),
-  accentDark: document.getElementById('cAccentDark'),
-  bgTopDark: document.getElementById('cBgTopDark'),
-  bgBottomDark: document.getElementById('cBgBottomDark')
-};
-const colorCodes = {};
-
-COLOR_KEYS.forEach(k => {
-  const input = colorInputs[k];
-  if (!input) return;
-  colorCodes[k] = input.closest('.cf-wrap').querySelector('code');
-  input.addEventListener('input', () => {
-    if (colorCodes[k]) colorCodes[k].textContent = input.value;
-  });
-});
-
-function openCustomModal(){
-  if (!overrideAllowed()) return;
-  COLOR_KEYS.forEach(k => {
-    const input = colorInputs[k];
-    if (!input) return;
-    const v = /^#[0-9a-f]{6}$/i.test(customPalette[k] || '') ? customPalette[k] : '#ffffff';
-    input.value = v;
-    if (colorCodes[k]) colorCodes[k].textContent = v;
-  });
-  customModal.hidden = false;
-  document.body.style.overflow = 'hidden';
-  if (colorInputs.accent) colorInputs.accent.focus();
-}
-
-function closeCustomModal(){
-  if (customModal.hidden) return;
-  customModal.hidden = true;
-  document.body.style.overflow = '';
-  paletteBtn.focus();
-}
-
-document.getElementById('customClose').addEventListener('click', closeCustomModal);
-document.getElementById('customCancel').addEventListener('click', closeCustomModal);
-customModal.addEventListener('click', e => {
-  if (e.target === customModal) closeCustomModal();
-});
-document.getElementById('customApply').addEventListener('click', () => {
-  const next = {};
-  COLOR_KEYS.forEach(k => {
-    next[k] = colorInputs[k] ? colorInputs[k].value.toLowerCase() : customPalette[k];
-  });
-  devicePref = { mode: 'custom', colors: next };
-  writeDevicePref(devicePref);
-  syncCustomPalette();
-  renderPaletteMenu();
-  applyThemeState();
-  markPalette('custom');
-  closeCustomModal();
-});
-
 document.getElementById('sf').addEventListener('submit', e => {
   e.preventDefault();
   const opt = opts.find(o => o.dataset.engine === engine) || opts[0];
@@ -1437,11 +1827,51 @@ document.getElementById('sf').addEventListener('submit', e => {
   if (url) window.open(url, '_blank', 'noopener');
 });
 
-document.addEventListener('keydown', e => {
-  if (!customModal.hidden){
-    if (e.key === 'Escape'){ e.preventDefault(); closeCustomModal(); }
-    return;
+/* 交互：指针高亮 / 3D 倾斜 —— 记录指针在卡片内的相对位置与倾斜角度 */
+let tiltCard = null;
+let hoverCard = null;
+function resetTilt(card){
+  if (!card) return;
+  card.style.removeProperty('--rx');
+  card.style.removeProperty('--ry');
+}
+document.addEventListener('pointermove', e => {
+  const target = e.target;
+  const card = target && typeof target.closest === 'function' ? target.closest('.card') : null;
+  if (card !== hoverCard){
+    if (hoverCard){
+      resetTilt(hoverCard);
+      hoverCard.style.removeProperty('--mx');
+      hoverCard.style.removeProperty('--my');
+    }
+    hoverCard = card;
   }
+  if (root.dataset.interactive === 'tilt'){
+    if (card !== tiltCard){ resetTilt(tiltCard); tiltCard = card; }
+    if (card){
+      const r = card.getBoundingClientRect();
+      if (r.width && r.height){
+        const px = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+        const py = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+        card.style.setProperty('--ry', ((px - .5) * 20).toFixed(2) + 'deg');
+        card.style.setProperty('--rx', ((.5 - py) * 20).toFixed(2) + 'deg');
+      }
+    }
+  } else if (tiltCard){
+    resetTilt(tiltCard);
+    tiltCard = null;
+  }
+  if (!card) return;
+  const rect = card.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  card.style.setProperty('--mx', (((e.clientX - rect.left) / rect.width) * 100).toFixed(1) + '%');
+  card.style.setProperty('--my', (((e.clientY - rect.top) / rect.height) * 100).toFixed(1) + '%');
+}, { passive: true });
+document.addEventListener('pointerout', e => {
+  if (e.relatedTarget === null && tiltCard){ resetTilt(tiltCard); tiltCard = null; }
+}, { passive: true });
+
+document.addEventListener('keydown', e => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   if (e.key === '/' && !typing){
     e.preventDefault();
@@ -1458,5 +1888,6 @@ document.addEventListener('keydown', e => {
   }
 });
 </script>
+__NAV_CUSTOM_SCRIPT__
 </body>
 </html>

@@ -25,6 +25,30 @@ export default definePlugin({
         },
       },
     },
+    {
+      parentName: 'Root',
+      route: {
+        path: '/nav-design/new',
+        name: 'NavDesignNew',
+        component: () => import('./views/DesignStudioView.vue'),
+        meta: {
+          title: '页面设计',
+          permissions: ['plugin:plugin-nav:manage'],
+        },
+      },
+    },
+    {
+      parentName: 'Root',
+      route: {
+        path: '/nav-design/edit/:id',
+        name: 'NavDesignEdit',
+        component: () => import('./views/DesignStudioView.vue'),
+        meta: {
+          title: '页面设计',
+          permissions: ['plugin:plugin-nav:manage'],
+        },
+      },
+    },
   ],
   extensionPoints: {},
 })

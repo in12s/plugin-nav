@@ -66,6 +66,25 @@ const STROKE: Record<string, string[]> = {
     "M18 14.6l.9 2 2 .9-2 .9-.9 2-.9-2-2-.9 2-.9Z",
   ],
   stop: ["M7.5 7.5h9v9h-9z"],
+  send: ["M12 19V5", "m6 11 6-6 6 6"],
+  layout: ["M4 5.5h16v13H4z", "M4 10.5h16", "M9 10.5v8"],
+  palette: [
+    "M12 3.5c-4.7 0-8.5 3.8-8.5 8.5s3.8 8.5 8.5 8.5c1.4 0 2.4-.9 2.4-2.1 0-.6-.2-1.1-.2-1.6 0-1 .9-1.8 2-1.8h1.9c1.9 0 3.4-1.5 3.4-3.4 0-4.5-4.2-8.1-9.5-8.1Z",
+  ],
+  code: ["m9 8-4 4 4 4", "m15 8 4 4-4 4", "M13.5 5.5l-3 13"],
+  effects: ["M4 8h9a3 3 0 1 0-3-3", "M4 12h13a3 3 0 1 1-3 3", "M4 16h6"],
+  desktop: ["M3.5 5.5h17v10h-17z", "M9 19h6", "M12 15.5V19"],
+  tablet: [
+    "M6.5 3.5h11A1.5 1.5 0 0 1 19 5v14a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5Z",
+    "M11 18h2",
+  ],
+  mobile: [
+    "M8.5 3.5h7A1.5 1.5 0 0 1 17 5v14a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19V5a1.5 1.5 0 0 1 1.5-1.5Z",
+    "M11 17.5h2",
+  ],
+  arrowLeft: ["M19 12H5", "m11 6-6 6 6 6"],
+  more: ["M12 5.6v.01", "M12 12v.01", "M12 18.4v.01"],
+  chevron: ["m6 9.5 6 6 6-6"],
 };
 
 const CIRCLES: Record<string, Array<[number, number, number]>> = {
@@ -76,6 +95,11 @@ const CIRCLES: Record<string, Array<[number, number, number]>> = {
   ],
   alert: [[12, 12, 9]],
   info: [[12, 12, 9]],
+  palette: [
+    [8, 10, 1.1],
+    [11, 7.4, 1.1],
+    [15, 8.4, 1.1],
+  ],
 };
 
 const ICONS: Record<string, true> = {
@@ -102,6 +126,17 @@ const ICONS: Record<string, true> = {
   database: true,
   sparkles: true,
   stop: true,
+  send: true,
+  layout: true,
+  effects: true,
+  palette: true,
+  code: true,
+  desktop: true,
+  tablet: true,
+  mobile: true,
+  arrowLeft: true,
+  more: true,
+  chevron: true,
 };
 </script>
 

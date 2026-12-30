@@ -3,14 +3,14 @@ plugins {
     id "run.halo.plugin.devtools" version "0.9.0"
 }
 
-group 'io.github.eunsio.nav'
+group 'cn.in12.nav'
 
 repositories {
     mavenCentral()
 }
 
 dependencies {
-    implementation platform('run.halo.tools.platform:plugin:2.27.4')
+    implementation platform('run.halo.tools.platform:plugin:2.28.0')
     compileOnly 'run.halo.app:api'
 
     // 中文站点名称的拼音搜索键（全拼、分词拼音、首字母缩写）
@@ -57,12 +57,12 @@ tasks.named('generatePluginComponentsIdx') {
 }
 
 halo {
-    version = '2.27'
+    version = '2.28'
 }
 
 // 显式指定插件主类：Halo Gradle 插件在部分构建顺序下会把 Plugin-Main-Class 写成默认的 BasePlugin
 tasks.named('jar') {
     manifest {
-        attributes 'Plugin-Main-Class': 'io.github.eunsio.nav.NavPlugin'
+        attributes 'Plugin-Main-Class': 'cn.in12.nav.NavPlugin'
     }
 }

@@ -47,6 +47,7 @@ test("defaultTheme 返回默认晨雾蓝且每次都是新对象", () => {
   assert.equal(a.background, "gradient");
   assert.equal(a.font, "system");
   assert.equal(a.motion, true);
+  assert.equal(a.reduceMotion, false);
   assert.equal(a.showSearch, true);
   assert.equal(a.allowVisitorOverride, true);
   a.light.accent = "#000000";
@@ -80,14 +81,18 @@ test("normalizeTheme 非法值回落，null 补默认，布尔只认 false", () 
     light: { accent: "red", bgTop: "#xyz", bgBottom: "" },
     dark: { accent: "url(javascript:alert(1))", bgTop: "#ABCDEF", bgBottom: "   " },
     radius: "huge" as never,
-    card: "glass" as never,
+    card: "bubble" as never,
     density: "tight" as never,
     columns: 99 as never,
     maxWidth: 5000 as never,
     background: "image" as never,
     font: "comic" as never,
     motion: false,
+    reduceMotion: true,
     showSearch: false,
+    effectBg: "rainbow" as never,
+    interactive: "explode" as never,
+    speed: "warp" as never,
     allowVisitorOverride: false,
   });
   assert.equal(bad.preset, "mist");
@@ -106,8 +111,53 @@ test("normalizeTheme 非法值回落，null 补默认，布尔只认 false", () 
   assert.equal(bad.background, "gradient");
   assert.equal(bad.font, "system");
   assert.equal(bad.motion, false);
+  assert.equal(bad.reduceMotion, true);
   assert.equal(bad.showSearch, false);
+  assert.equal(bad.effectBg, "none");
+  assert.equal(bad.interactive, "none");
+  assert.equal(bad.speed, "normal");
   assert.equal(bad.allowVisitorOverride, false);
+
+  // 合法效果字段保留（含新增枚举与强度 / 入场 / 玻璃卡片）
+  const fx = normalizeTheme({ effectBg: "aurora", interactive: "spotlight", speed: "fast" });
+  assert.equal(fx.effectBg, "aurora");
+  assert.equal(fx.interactive, "spotlight");
+  assert.equal(fx.speed, "fast");
+
+  const fxNew = normalizeTheme({
+    effectBg: "laser",
+    interactive: "neon",
+    speed: "fast",
+    fxIntensity: "bold",
+    entrance: "stagger",
+    card: "glass",
+  });
+  assert.equal(fxNew.effectBg, "laser");
+  assert.equal(fxNew.interactive, "neon");
+  assert.equal(fxNew.fxIntensity, "bold");
+  assert.equal(fxNew.entrance, "stagger");
+  assert.equal(fxNew.card, "glass");
+
+  // 新增枚举非法值回落默认
+  const fxBad = normalizeTheme({
+    effectBg: "rainbow" as never,
+    interactive: "explode" as never,
+    speed: "warp" as never,
+    fxIntensity: "max" as never,
+    entrance: "bounce" as never,
+  });
+  assert.equal(fxBad.effectBg, "none");
+  assert.equal(fxBad.interactive, "none");
+  assert.equal(fxBad.speed, "normal");
+  assert.equal(fxBad.fxIntensity, "normal");
+  assert.equal(fxBad.entrance, "none");
+  assert.equal(defaultTheme().fxIntensity, "normal");
+  assert.equal(defaultTheme().entrance, "none");
+
+  // reduceMotion 只认布尔 true，非 true 一律回落 false
+  assert.equal(normalizeTheme({ reduceMotion: "yes" as never }).reduceMotion, false);
+  assert.equal(normalizeTheme({ reduceMotion: 1 as never }).reduceMotion, false);
+  assert.equal(normalizeTheme({}).reduceMotion, false);
 
   // 只给部分字段时其余补默认
   const partial = normalizeTheme({ radius: "lg" });
@@ -130,6 +180,14 @@ test("matchingPresetId 识别模板，改一项后变为 custom，preset 字段�
   assert.equal(matchingPresetId(neon), "neon");
   neon.allowVisitorOverride = false;
   assert.equal(matchingPresetId(neon), "neon", "关闭访客覆盖后仍匹配原模板");
+  neon.effectBg = "aurora";
+  assert.equal(matchingPresetId(neon), "custom", "改了背景特效后不再是原模板");
+
+  // 开启「减弱动态效果」后不再匹配任何模板
+  const rm = themeOfPreset(THEME_PRESETS.find((x) => x.preset === "mist")!);
+  assert.equal(matchingPresetId(rm), "mist");
+  rm.reduceMotion = true;
+  assert.equal(matchingPresetId(rm), "custom", "开启减弱动态效果后变为自定义");
 });
 
 test("对比度计算与软提示", () => {
@@ -161,6 +219,9 @@ test("themeKey 稳定且能感知任意字段变化", () => {
   assert.equal(themeKey(a), themeKey(b));
   b.motion = false;
   assert.notEqual(themeKey(a), themeKey(b));
+  b.reduceMotion = true;
+  assert.notEqual(themeKey(a), themeKey(b));
+  b.reduceMotion = false;
   b.motion = true;
   b.columns = 6;
   assert.notEqual(themeKey(a), themeKey(b));

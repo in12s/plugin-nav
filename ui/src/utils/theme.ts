@@ -2,18 +2,55 @@
  * 主题外观的纯逻辑：模板库、默认值、归一化、对比度计算。
  * 与后端 NavValidator.normalizeTheme 保持同一套字段名与取值域，可直接在 Node 中单测。
  */
-import type { NavTheme, NavThemeColors } from "@/types/nav";
+import type {
+  NavEffectBg,
+  NavEntrance,
+  NavFxIntensity,
+  NavInteractive,
+  NavSpeed,
+  NavTheme,
+  NavThemeColors,
+} from "@/types/nav";
 
 export const THEME_PRESET_RE = /^[a-z0-9-]{1,32}$/;
 
 export const THEME_RADII = ["none", "sm", "md", "lg"] as const;
-export const THEME_CARDS = ["soft", "outline", "solid", "ghost"] as const;
+export const THEME_CARDS = ["soft", "outline", "solid", "ghost", "glass"] as const;
 export const THEME_DENSITIES = ["compact", "normal", "cozy"] as const;
 export const THEME_COLUMNS = [0, 4, 5, 6] as const;
 export const THEME_MAX_WIDTHS = [960, 1120, 1280, 1440] as const;
 export const THEME_BACKGROUNDS = ["gradient", "plain", "grid", "dots"] as const;
 export const THEME_FONTS = ["system", "serif", "round", "mono"] as const;
 export const THEME_MODES = ["system", "light", "dark"] as const;
+export const THEME_EFFECT_BGS = [
+  "none",
+  "mesh",
+  "bokeh",
+  "vignette",
+  "flow",
+  "blobs",
+  "aurora",
+  "particles",
+  "laser",
+  "gridpulse",
+  "scan",
+  "meteor",
+] as const;
+export const THEME_INTERACTIVES = [
+  "none",
+  "lift",
+  "spotlight",
+  "glow",
+  "sheen",
+  "borderflow",
+  "tilt",
+  "neon",
+] as const;
+export const THEME_SPEEDS = ["slow", "normal", "fast"] as const;
+export const THEME_FX_INTENSITIES = ["subtle", "normal", "bold"] as const;
+export const THEME_ENTRANCES = ["none", "fade", "rise", "stagger"] as const;
+export const MAX_CUSTOM_CSS = 20000;
+export const MAX_CUSTOM_JS = 10000;
 
 /** 主题模板：一套完整的颜色 + 形状 + 布局参数，点击即可整体套用。 */
 export interface NavThemePreset extends NavTheme {
@@ -44,8 +81,16 @@ function theme(
     background: "gradient",
     font: "system",
     motion: true,
+    reduceMotion: false,
     showSearch: true,
+    effectBg: "none",
+    interactive: "none",
+    speed: "normal",
+    fxIntensity: "normal",
+    entrance: "none",
     allowVisitorOverride: true,
+    customCss: "",
+    customJs: "",
     ...rest,
   };
 }
@@ -165,8 +210,16 @@ export function themeOfPreset(p: NavThemePreset): NavTheme {
     background: p.background,
     font: p.font,
     motion: p.motion,
+    reduceMotion: p.reduceMotion,
     showSearch: p.showSearch,
+    effectBg: p.effectBg,
+    interactive: p.interactive,
+    speed: p.speed,
+    fxIntensity: p.fxIntensity,
+    entrance: p.entrance,
     allowVisitorOverride: p.allowVisitorOverride,
+    customCss: p.customCss ?? "",
+    customJs: p.customJs ?? "",
   };
 }
 
@@ -212,9 +265,23 @@ export function normalizeTheme(raw: Partial<NavTheme> | null | undefined): NavTh
     background: oneOf(src.background, THEME_BACKGROUNDS, d.background),
     font: oneOf(src.font, THEME_FONTS, d.font),
     motion: src.motion !== false,
+    reduceMotion: src.reduceMotion === true,
     showSearch: src.showSearch !== false,
+    effectBg: oneOf<NavEffectBg>(src.effectBg, THEME_EFFECT_BGS, d.effectBg),
+    interactive: oneOf<NavInteractive>(src.interactive, THEME_INTERACTIVES, d.interactive),
+    speed: oneOf<NavSpeed>(src.speed, THEME_SPEEDS, d.speed),
+    fxIntensity: oneOf<NavFxIntensity>(src.fxIntensity, THEME_FX_INTENSITIES, d.fxIntensity),
+    entrance: oneOf<NavEntrance>(src.entrance, THEME_ENTRANCES, d.entrance),
     allowVisitorOverride: src.allowVisitorOverride !== false,
+    customCss: limitCode(src.customCss, MAX_CUSTOM_CSS),
+    customJs: limitCode(src.customJs, MAX_CUSTOM_JS),
   };
+}
+
+/** 自定义代码归一：null 视为空串、去首尾空白、超长截断（与后端 NavValidator.limitCode 一致）。 */
+function limitCode(v: unknown, max: number): string {
+  const s = String(v ?? "").trim();
+  return s.length > max ? s.slice(0, max) : s;
 }
 
 /** 当前主题在视觉上匹配哪套模板；都不匹配时返回 "custom"。
@@ -233,7 +300,13 @@ export function matchingPresetId(t: NavTheme): string {
       x.background,
       x.font,
       x.motion,
+      x.reduceMotion,
       x.showSearch,
+      x.effectBg,
+      x.interactive,
+      x.speed,
+      x.fxIntensity,
+      x.entrance,
     ]);
   const cur = pick(t);
   return THEME_PRESETS.find((p) => pick(p) === cur)?.preset ?? "custom";

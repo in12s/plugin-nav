@@ -14,9 +14,19 @@ import type {
   NavItem,
   NavSettings,
   NavSiteContent,
+  NavSiteCustomGroup,
+  NavSiteCustomItem,
+  NavSiteOverride,
   NavSpec,
 } from "@/types/nav";
 import { normalizeTheme } from "./theme.ts";
+import {
+  DESIGN_ID_RE,
+  MAX_DESIGNS,
+  normalizeActiveDesignId,
+  normalizeDesigns,
+  validateDesignMeta,
+} from "./designs.ts";
 
 export const MAX_GROUPS = 30;
 export const MAX_ITEMS_PER_GROUP = 60;
@@ -29,11 +39,27 @@ export const MAX_FOOTER = 500;
 export const MAX_IMAGE_BYTES = 200 * 1024;
 export const MAX_SITE_TITLE = 20;
 export const MAX_SITE_COUNT = 50;
+export const MAX_SITE_PATH = 48;
+export const MAX_SITE_CUSTOM_GROUPS = 12;
+export const MAX_SITE_MANUAL_ITEMS = 50;
+export const MAX_SITE_ITEM_NAME = 24;
+export const MAX_SITE_OVERRIDES = 200;
+/** 单个分组自定义条目顺序最多记录的 url 数量（与后端一致）。 */
+export const MAX_SITE_ITEM_ORDER = 50;
+/** 默认站内分组键与二级地址（与后端 NavValidator 一致）。 */
+export const SITE_DEFAULT_GROUP_KEYS = ["posts", "pages", "categories", "tags"] as const;
+export const SITE_DEFAULT_PATHS: Record<string, string> = {
+  posts: "/archives/",
+  pages: "/pages/",
+  categories: "/categories/",
+  tags: "/tags/",
+};
 export const FAVICON_SERVICE = "https://favicon.im/";
 export const DEFAULT_LOGO_URL = "/nav/logo.png";
 
 const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
 const IMAGE_DATA_RE = /^data:image\/(png|jpe?g|webp|gif);base64,/i;
+const SITE_PATH_RE = /^\/[a-z0-9_-]+(\/[a-z0-9_-]+)*\/$/;
 export const ACCEPTED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 
 export const SITE_CONTENT_DEFAULTS: NavSiteContent = {
@@ -41,15 +67,23 @@ export const SITE_CONTENT_DEFAULTS: NavSiteContent = {
   postsEnabled: true,
   maxPosts: 12,
   postsTitle: "最新文章",
+  postsPath: "/archives/",
   pagesEnabled: true,
   maxPages: 12,
   pagesTitle: "独立页面",
+  pagesPath: "/pages/",
   categoriesEnabled: true,
   maxCategories: 12,
   categoriesTitle: "内容分类",
+  categoriesPath: "/categories/",
   tagsEnabled: true,
   maxTags: 20,
   tagsTitle: "内容标签",
+  tagsPath: "/tags/",
+  customGroups: [],
+  groupOrder: ["posts", "pages", "categories", "tags"],
+  overrides: [],
+  itemOrders: {},
 };
 
 /** 生成 8 位十六进制 id，用于新分类、新站点、新引擎（后端会再次校验并补齐）。 */
@@ -195,9 +229,37 @@ export function firstEngineError(errs: EngineErrors): string {
   return errs.name || errs.search || errs.home || errs.icon || "";
 }
 
+/** 站内分组二级地址归一：补前导/末尾斜杠并折叠多余斜杠；空值返回 fallback。 */
+export function normalizeSitePath(v: unknown, fallback: string): string {
+  const raw = String(v ?? "").trim();
+  if (!raw) return fallback;
+  let p = raw;
+  if (!p.startsWith("/")) p = "/" + p;
+  if (!p.endsWith("/")) p = p + "/";
+  p = p.replace(/\/{2,}/g, "/");
+  return p;
+}
+
+/** 站内分组二级地址校验：返回中文错误，通过时返回空串（与后端 NavValidator.sitePath 一致）。 */
+export function sitePathError(v: unknown): string {
+  const raw = String(v ?? "").trim();
+  if (!raw) return "";
+  let p = raw;
+  if (!p.startsWith("/")) p = "/" + p;
+  if (!p.endsWith("/")) p = p + "/";
+  p = p.replace(/\/{2,}/g, "/");
+  if (p.length > MAX_SITE_PATH) {
+    return `站内内容分组二级地址「${raw}」过长（最多 ${MAX_SITE_PATH} 个字符）`;
+  }
+  if (p !== "/" && !SITE_PATH_RE.test(p)) {
+    return `站内内容分组二级地址「${raw}」不合法，只能包含小写字母、数字、- 与 _，并以 / 开头和结尾`;
+  }
+  return "";
+}
+
 /** 补齐站内内容导航缺省字段（旧配置没有 siteContent 时也安全）。 */
 export function normalizeSiteContent(raw: Partial<NavSiteContent> | null | undefined): NavSiteContent {
-  const src = raw ?? {};
+  const src = (raw ?? {}) as Partial<NavSiteContent> & Record<string, unknown>;
   const bool = (v: unknown, fallback: boolean) => (v === false ? false : v === true ? true : fallback);
   const title = (v: unknown, fallback: string) => {
     const t = String(v ?? "").trim();
@@ -207,20 +269,121 @@ export function normalizeSiteContent(raw: Partial<NavSiteContent> | null | undef
     const n = Number(v);
     return Number.isFinite(n) && n > 0 ? Math.min(MAX_SITE_COUNT, Math.floor(n)) : fallback;
   };
+  const defaultKeys: readonly string[] = SITE_DEFAULT_GROUP_KEYS;
+
+  // 自定义分组：补齐 id、标题、二级地址、条数与手动条目（与后端 normalizeSiteContent 对齐）
+  const seenIds = new Set<string>();
+  const customGroups: NavSiteCustomGroup[] = [];
+  for (const g of Array.isArray(src.customGroups) ? src.customGroups : []) {
+    if (!g || typeof g !== "object") continue;
+    const gs = g as Partial<NavSiteCustomGroup> & Record<string, unknown>;
+    let gid = String(gs.id ?? "").trim();
+    if (!gid || gid.length > 40 || defaultKeys.includes(gid) || seenIds.has(gid)) gid = newId();
+    seenIds.add(gid);
+    const seenItemIds = new Set<string>();
+    const items: NavSiteCustomItem[] = [];
+    for (const it of Array.isArray(gs.items) ? gs.items : []) {
+      if (!it || typeof it !== "object") continue;
+      const is = it as Partial<NavSiteCustomItem>;
+      let iid = String(is.id ?? "").trim();
+      if (!iid || iid.length > 40 || seenItemIds.has(iid)) iid = newId();
+      seenItemIds.add(iid);
+      const item: NavSiteCustomItem = {
+        id: iid,
+        name: String(is.name ?? "").trim(),
+        url: String(is.url ?? "").trim(),
+      };
+      if (is.hidden === true) item.hidden = true;
+      items.push(item);
+    }
+    customGroups.push({
+      id: gid,
+      title: title(gs.title, "自定义分组"),
+      path: normalizeSitePath(gs.path, ""),
+      enabled: bool(gs.enabled, true),
+      maxItems: count(gs.maxItems, 12),
+      items,
+    });
+  }
+
+  // 分组排序：只保留存在的分组键，并补齐四默认分组与自定义分组
+  const validKeys = new Set<string>([...SITE_DEFAULT_GROUP_KEYS, ...customGroups.map((g) => g.id)]);
+  const groupOrder: string[] = [];
+  const pushOrder = (k: unknown) => {
+    const key = String(k ?? "").trim();
+    if (validKeys.has(key) && !groupOrder.includes(key)) groupOrder.push(key);
+  };
+  const rawOrder = Array.isArray(src.groupOrder) ? src.groupOrder : [];
+  if (rawOrder.length === 0) {
+    SITE_DEFAULT_GROUP_KEYS.forEach(pushOrder);
+  } else {
+    rawOrder.forEach(pushOrder);
+  }
+  SITE_DEFAULT_GROUP_KEYS.forEach(pushOrder);
+  customGroups.forEach((g) => pushOrder(g.id));
+
+  // 条目覆盖：去掉空 url / 重复 url 与无实际改动的项
+  const overrides: NavSiteOverride[] = [];
+  const seenUrls = new Set<string>();
+  for (const o of Array.isArray(src.overrides) ? src.overrides : []) {
+    if (!o || typeof o !== "object") continue;
+    const os = o as Partial<NavSiteOverride>;
+    const url = String(os.url ?? "").trim();
+    if (!url || url.length > 2048 || seenUrls.has(url)) continue;
+    seenUrls.add(url);
+    const ovTitle = String(os.title ?? "").trim();
+    const ovLink = String(os.link ?? "").trim();
+    const hidden = os.hidden === true;
+    // pinned 三态：true 置顶、false 显式取消内容自带置顶、缺省跟随内容
+    const pinned = typeof os.pinned === "boolean" ? os.pinned : undefined;
+    if (!hidden && pinned === undefined && !ovTitle && !ovLink) continue;
+    const ov: NavSiteOverride = { url };
+    if (hidden) ov.hidden = true;
+    if (pinned !== undefined) ov.pinned = pinned;
+    if (ovTitle) ov.title = ovTitle;
+    if (ovLink) ov.link = ovLink;
+    overrides.push(ov);
+  }
+
+  // 分组内条目自定义顺序：只保留存在的分组键，url 去空白 / 去空 / 去重，单组最多 50 条
+  const itemOrders: Record<string, string[]> = {};
+  if (src.itemOrders && typeof src.itemOrders === "object") {
+    for (const [k, list] of Object.entries(src.itemOrders as Record<string, unknown>)) {
+      const key = String(k ?? "").trim();
+      if (!validKeys.has(key) || !Array.isArray(list)) continue;
+      const urls: string[] = [];
+      for (const raw of list) {
+        const u = String(raw ?? "").trim();
+        if (!u || u.length > 2048 || urls.includes(u)) continue;
+        if (urls.length >= MAX_SITE_ITEM_ORDER) break;
+        urls.push(u);
+      }
+      if (urls.length) itemOrders[key] = urls;
+    }
+  }
+
   return {
     enabled: bool(src.enabled, SITE_CONTENT_DEFAULTS.enabled),
     postsEnabled: bool(src.postsEnabled, SITE_CONTENT_DEFAULTS.postsEnabled),
     maxPosts: count(src.maxPosts, SITE_CONTENT_DEFAULTS.maxPosts),
     postsTitle: title(src.postsTitle, SITE_CONTENT_DEFAULTS.postsTitle),
+    postsPath: normalizeSitePath(src.postsPath, SITE_CONTENT_DEFAULTS.postsPath),
     pagesEnabled: bool(src.pagesEnabled, SITE_CONTENT_DEFAULTS.pagesEnabled),
     maxPages: count(src.maxPages, SITE_CONTENT_DEFAULTS.maxPages),
     pagesTitle: title(src.pagesTitle, SITE_CONTENT_DEFAULTS.pagesTitle),
+    pagesPath: normalizeSitePath(src.pagesPath, SITE_CONTENT_DEFAULTS.pagesPath),
     categoriesEnabled: bool(src.categoriesEnabled, SITE_CONTENT_DEFAULTS.categoriesEnabled),
     maxCategories: count(src.maxCategories, SITE_CONTENT_DEFAULTS.maxCategories),
     categoriesTitle: title(src.categoriesTitle, SITE_CONTENT_DEFAULTS.categoriesTitle),
+    categoriesPath: normalizeSitePath(src.categoriesPath, SITE_CONTENT_DEFAULTS.categoriesPath),
     tagsEnabled: bool(src.tagsEnabled, SITE_CONTENT_DEFAULTS.tagsEnabled),
     maxTags: count(src.maxTags, SITE_CONTENT_DEFAULTS.maxTags),
     tagsTitle: title(src.tagsTitle, SITE_CONTENT_DEFAULTS.tagsTitle),
+    tagsPath: normalizeSitePath(src.tagsPath, SITE_CONTENT_DEFAULTS.tagsPath),
+    customGroups,
+    groupOrder,
+    overrides,
+    itemOrders,
   };
 }
 
@@ -228,6 +391,9 @@ export function normalizeSiteContent(raw: Partial<NavSiteContent> | null | undef
 export function normalizeSpec(raw: Partial<NavSpec> | null | undefined): NavSpec {
   const src = raw ?? {};
   const s = (src.settings ?? {}) as Partial<NavSettings>;
+  const theme = normalizeTheme(s.theme);
+  const designs = normalizeDesigns(s.designs);
+  const activeDesignId = normalizeActiveDesignId(s.activeDesignId, designs, theme);
   const settings: NavSettings = {
     title: String(s.title ?? ""),
     footer: String(s.footer ?? ""),
@@ -235,6 +401,7 @@ export function normalizeSpec(raw: Partial<NavSpec> | null | undefined): NavSpec
     showClock: s.showClock !== false,
     iconMode: "letter",
     faviconEnabled: s.faviconEnabled === true,
+    engineFaviconEnabled: s.engineFaviconEnabled === true,
     engines: Array.isArray(s.engines)
       ? s.engines.map((e) => ({
           id: String(e.id || newId()),
@@ -246,7 +413,9 @@ export function normalizeSpec(raw: Partial<NavSpec> | null | undefined): NavSpec
         }))
       : [],
     siteContent: normalizeSiteContent(s.siteContent),
-    theme: normalizeTheme(s.theme),
+    theme,
+    designs,
+    activeDesignId,
   };
   const groups: NavGroup[] = Array.isArray(src.groups)
     ? src.groups.map((g) => ({
@@ -379,9 +548,12 @@ export function syncSpecInPlace(target: NavSpec, next: NavSpec): void {
   s.showClock = ns.showClock;
   s.iconMode = ns.iconMode;
   s.faviconEnabled = ns.faviconEnabled;
+  s.engineFaviconEnabled = ns.engineFaviconEnabled;
   s.engines = ns.engines.map((e) => ({ ...e }));
   Object.assign(s.siteContent, ns.siteContent);
   s.theme = normalizeTheme(ns.theme);
+  s.designs = normalizeDesigns(ns.designs);
+  s.activeDesignId = ns.activeDesignId;
 
   const sameShape =
     target.groups.length === next.groups.length &&
@@ -449,6 +621,15 @@ export function validateSpec(spec: NavSpec): string {
       }
     }
   }
+  if (s.designs.length > MAX_DESIGNS) return `页面设计最多 ${MAX_DESIGNS} 个`;
+  const seenDesignIds = new Set<string>();
+  for (const d of s.designs) {
+    const metaError = validateDesignMeta(d.name, d.description);
+    if (metaError) return `页面设计「${String(d.name ?? "").trim() || "未命名"}」：${metaError}`;
+    if (!DESIGN_ID_RE.test(d.id)) return `页面设计「${d.name}」的标识不合法`;
+    if (seenDesignIds.has(d.id)) return `页面设计「${d.name}」的标识重复`;
+    seenDesignIds.add(d.id);
+  }
   const sc = s.siteContent;
   if (sc.enabled) {
     const titles: Array<[string, string]> = [
@@ -458,14 +639,91 @@ export function validateSpec(spec: NavSpec): string {
       [sc.tagsTitle, "内容标签"],
     ];
     for (const [t] of titles) {
-      if (runeLength(t.trim()) > MAX_SITE_TITLE) {
-        return `站内内容分组标题「${t.trim()}」过长（最多 ${MAX_SITE_TITLE} 字）`;
+      if (runeLength(String(t ?? "").trim()) > MAX_SITE_TITLE) {
+        return `站内内容分组标题「${String(t ?? "").trim()}」过长（最多 ${MAX_SITE_TITLE} 字）`;
       }
     }
     for (const n of [sc.maxPosts, sc.maxPages, sc.maxCategories, sc.maxTags]) {
       // 0 表示留空，后端会按默认条数补齐（旧后台行为一致）
       if (!Number.isFinite(n) || n < 0 || n > MAX_SITE_COUNT) {
         return "站内内容分组最多显示条数需在 1~50 之间";
+      }
+    }
+    // 四个默认分组的二级地址：格式、长度与唯一性（默认键顺序与后端一致）
+    const defaultPaths: Array<[string, string]> = [
+      [sc.postsPath, "最新文章"],
+      [sc.pagesPath, "独立页面"],
+      [sc.categoriesPath, "内容分类"],
+      [sc.tagsPath, "内容标签"],
+    ];
+    const seenPaths = new Set<string>();
+    const pathKeys = ["posts", "pages", "categories", "tags"];
+    for (let i = 0; i < defaultPaths.length; i += 1) {
+      const [raw] = defaultPaths[i];
+      const pathErr = sitePathError(raw);
+      if (pathErr) return pathErr;
+      const norm = normalizeSitePath(raw, SITE_DEFAULT_PATHS[pathKeys[i]]);
+      if (seenPaths.has(norm)) {
+        return `站内内容分组二级地址「${norm}」重复，请为每个分组设置不同的二级地址`;
+      }
+      seenPaths.add(norm);
+    }
+    // 自定义分组
+    const customGroups = Array.isArray(sc.customGroups) ? sc.customGroups : [];
+    if (customGroups.length > MAX_SITE_CUSTOM_GROUPS) {
+      return `站内内容自定义分组不能超过 ${MAX_SITE_CUSTOM_GROUPS} 个`;
+    }
+    for (const g of customGroups) {
+      const gTitle = String(g.title ?? "").trim() || "自定义分组";
+      if (runeLength(gTitle) > MAX_SITE_TITLE) {
+        return `站内内容分组标题「${gTitle}」过长（最多 ${MAX_SITE_TITLE} 字）`;
+      }
+      const gPath = g.path;
+      if (!String(gPath ?? "").trim()) {
+        return `站内内容分组「${gTitle}」的二级地址不能为空`;
+      }
+      const pathErr = sitePathError(gPath);
+      if (pathErr) return pathErr;
+      const norm = normalizeSitePath(gPath, "/");
+      if (seenPaths.has(norm)) {
+        return `站内内容分组二级地址「${norm}」重复，请为每个分组设置不同的二级地址`;
+      }
+      seenPaths.add(norm);
+      const max = Number(g.maxItems);
+      // 0 表示留空，后端会按默认 12 条补齐
+      if (!Number.isFinite(max) || max < 0 || max > MAX_SITE_COUNT) {
+        return "站内内容分组最多显示条数需在 1~50 之间";
+      }
+      const items = Array.isArray(g.items) ? g.items : [];
+      if (items.length > MAX_SITE_MANUAL_ITEMS) {
+        return `站内内容分组「${gTitle}」手动条目不能超过 ${MAX_SITE_MANUAL_ITEMS} 个`;
+      }
+      for (const it of items) {
+        const itemName = String(it.name ?? "").trim();
+        if (!itemName) return `站内内容分组「${gTitle}」中有手动条目缺少名称`;
+        if (runeLength(itemName) > MAX_SITE_ITEM_NAME) {
+          return `站内内容分组「${gTitle}」手动条目名称「${itemName}」过长（最多 ${MAX_SITE_ITEM_NAME} 字）`;
+        }
+        if (!validUrl(it.url)) {
+          return `站内内容分组「${gTitle}」手动条目「${itemName}」的链接不合法（需以 http:// 或 https:// 开头）`;
+        }
+      }
+    }
+    // 条目覆盖
+    const overrides = Array.isArray(sc.overrides) ? sc.overrides : [];
+    if (overrides.length > MAX_SITE_OVERRIDES) {
+      return `站内内容条目覆盖设置不能超过 ${MAX_SITE_OVERRIDES} 条`;
+    }
+    for (const ov of overrides) {
+      const url = String(ov.url ?? "").trim();
+      if (!url || url.length > 2048) continue;
+      const ovTitle = String(ov.title ?? "").trim();
+      if (runeLength(ovTitle) > MAX_SITE_ITEM_NAME) {
+        return `站内内容条目名称「${ovTitle}」过长（最多 ${MAX_SITE_ITEM_NAME} 字）`;
+      }
+      const link = String(ov.link ?? "").trim();
+      if (link && !validUrl(link)) {
+        return `站内内容条目「${ovTitle || url}」的链接不合法（需以 http:// 或 https:// 开头）`;
       }
     }
   }

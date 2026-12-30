@@ -3,7 +3,7 @@ plugins {
     id "com.github.node-gradle.node" version "7.1.0"
 }
 
-group 'io.github.eunsio.nav.ui'
+group 'cn.in12.nav.ui'
 
 tasks.register('pnpmBuild', PnpmTask) {
     group = 'build'

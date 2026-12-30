@@ -3,23 +3,23 @@ kind: Plugin
 metadata:
   name: plugin-nav
   annotations:
-    # 推荐搭配安装的应用（Halo AI Foundation），用于后台「AI 创作」能力
+    # 推荐搭配安装的应用（Halo AI Foundation），用于设计工作室 AI 分区的「站点设计 / 页面设计」
     "store.halo.run/recommended-apps": '["app-acslk9nu"]'
 spec:
   enabled: true
   requires: ">=2.27.0"
-  # 可选依赖：未安装/未启用 AI Foundation 时插件照常工作，仅「AI 创作」标签页不可用
+  # 可选依赖：未安装/未启用 AI Foundation 时插件照常工作，仅设计工作室 AI 分区的 AI 生成不可用
   pluginDependencies:
     "ai-foundation?": ">=1.4.0 & <2.0.0"
   author:
-    name: eunsio
-    website: https://github.com/eunsio
+    name: in12s
+    website: https://github.com/in12s
   logo: logo.png
   homepage: https://github.com/in12s/plugin-nav
   repo: https://github.com/in12s/plugin-nav
   issues: https://github.com/in12s/plugin-nav/issues
   displayName: "网址导航"
-  description: "Halo 网址导航：常用站点、分类、搜索引擎与主题外观保存在 Halo 自定义模型中，并可自动把站内已发布的文章、独立页面、分类与标签聚合为导航分组；前台页面 /nav，后台管理入口在 Console 左侧菜单「工具 → 网址导航」，支持在后台「主题」页 DIY 外观并实时预览；安装 AI Foundation 后还可用提示词生成导航草稿，或在「主题」页输入提示词让 AI 生成与调整导航样式（只改样式参数，不保存不生效）。"
+  description: "Halo 网址导航：站点、分类、搜索引擎与页面样式以自定义模型保存在站点自身，可自动把站内文章、独立页面、分类与标签聚合为导航分组。预置 8 个分类 95 个常用站点，前台页面 /nav，后台入口在 Console「工具 → 网址导航」（站点 / 配置 / 页面设计）。支持站点与分类顺序排序、站点图标开关、多套页面设计（6 套预制模板 + 设计工作室：AI / 布局 / 效果 / 样式 / 配置分区，电脑 / 平板 / 手机三端实时预览），访客可在导航页切换已保存的设计。安装 AI Foundation 后可用语言模型生成站点草稿或调整页面样式（AI 不编写 CSS 与脚本）。"
   license:
     - name: "GPL-3.0"
       url: "https://www.gnu.org/licenses/gpl-3.0.html"

@@ -1,0 +1,45 @@
+plugin-nav（网址导航，cn.in12.nav:plugin-nav）
+第三方组件许可声明
+================================================================
+
+本插件以 GPL-3.0 许可发布。以下第三方组件随本插件 JAR 一同分发，
+其许可声明如下。
+
+----------------------------------------------------------------
+1. pinyin4j 2.5.1
+   Maven 坐标：com.belerweb:pinyin4j:2.5.1
+   用途：生成中文站点名称的拼音搜索键（全拼、分词拼音、首字母缩写）。
+   来源：https://github.com/belerweb/pinyin4j
+   许可：BSD 2-Clause（许可类型取自上游 POM 的 <licenses> 声明，
+         上游发布的 JAR 内不含独立的 LICENSE 文件；版权声明以上游
+         仓库源码中的声明为准）
+   许可原文：http://opensource.org/licenses/bsd-license.html
+
+   以下为标准 BSD 2-Clause 许可文本（版权声明以上游源码为准）：
+
+   Redistribution and use in source and binary forms, with or without
+   modification, are permitted provided that the following conditions are met:
+
+   1. Redistributions of source code must retain the above copyright notice,
+      this list of conditions and the following disclaimer.
+   2. Redistributions in binary form must reproduce the above copyright
+      notice, this list of conditions and the following disclaimer in the
+      documentation and/or other materials provided with the distribution.
+
+   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+   AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+   IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+   ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+   LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+   CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+   SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+   INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+   CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+   ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+   POSSIBILITY OF SUCH DAMAGE.
+
+----------------------------------------------------------------
+2. 运行期宿主依赖（不随本插件 JAR 分发）
+   - Halo API 2.28.0（run.halo.app:api），GPL-3.0，compileOnly
+   - Halo AI Foundation API 1.4.0（run.halo.aifoundation:api），GPL-3.0，compileOnly
+   两者由宿主编译/运行环境提供，本插件仅在编译期引用，不打入 JAR。

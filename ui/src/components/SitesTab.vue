@@ -5,7 +5,7 @@
  * - 站点行内联编辑、拖拽排序（可跨分类，HTML5 DnD）、「更多设置」手风琴
  * - 分类 / 站点的批量选择与批量操作（复制、移动、禁用、启用、删除）
  */
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { Dialog, Toast, VButton, VCard, VEmpty, VEntity, VEntityContainer } from "@halo-dev/components";
 import type { NavGroup, NavItem, NavSpec } from "@/types/nav";
 import {
@@ -16,7 +16,7 @@ import {
   groupStats,
   newId,
 } from "@/utils/nav";
-import { fileSizeKb, readImageData } from "@/utils/file";
+import { compressImage } from "@/utils/file";
 import NavBadge from "./NavBadge.vue";
 import NavIcon from "./NavIcon.vue";
 import NavTriCheckbox from "./NavTriCheckbox.vue";
@@ -51,7 +51,10 @@ function markDirty() {
 const groupEditMode = ref(false);
 const selectedGroupIds = ref<string[]>([]);
 
-const selectedGroups = computed(() => groups.value.filter((g) => selectedGroupIds.value.includes(g.id)));
+const selectedGroups = computed(() => {
+  const byId = new Map(groups.value.map((g) => [g.id, g]));
+  return selectedGroupIds.value.map((id) => byId.get(id)).filter((g): g is NavGroup => !!g);
+});
 const allGroupsChecked = computed(
   () => groups.value.length > 0 && selectedGroups.value.length === groups.value.length
 );
@@ -92,7 +95,9 @@ const selectedItemIds = ref<string[]>([]);
 const selectedItems = computed(() => {
   const g = activeGroup.value;
   if (!g) return [];
-  return g.items.filter((it) => selectedItemIds.value.includes(it.id));
+  // 按勾选 / 点击顺序返回（复制、移动与批量操作都保持这一顺序）
+  const byId = new Map(g.items.map((it) => [it.id, it]));
+  return selectedItemIds.value.map((id) => byId.get(id)).filter((it): it is NavItem => !!it);
 });
 
 const allItemsChecked = computed(() => {
@@ -118,6 +123,46 @@ function toggleAllItems(checked: boolean) {
   selectedItemIds.value = checked ? g.items.map((it) => it.id) : [];
 }
 
+/** 按点击顺序保存分类排序：选中的分类按点击先后排到最前，其余保持原顺序。 */
+function applyGroupSort() {
+  const order = selectedGroupIds.value.slice();
+  if (order.length < 2) {
+    Toast.error("请至少选择两个分类，再按想要的顺序点击选择");
+    return;
+  }
+  const byId = new Map(groups.value.map((g) => [g.id, g]));
+  const picked = order.map((id) => byId.get(id)).filter((g): g is NavGroup => !!g);
+  const rest = groups.value.filter((g) => !order.includes(g.id));
+  props.spec.groups = [...picked, ...rest];
+  markDirty();
+  Toast.success(`已按点击顺序排列 ${picked.length} 个分类，保存后生效`);
+}
+
+/** 按点击顺序保存站点排序：选中的站点按点击先后排到当前分类最前，其余保持原顺序。 */
+function applyItemSort() {
+  const g = activeGroup.value;
+  if (!g) return;
+  const order = selectedItemIds.value.slice();
+  if (order.length < 2) {
+    Toast.error("请至少选择两个站点，再按想要的顺序点击选择");
+    return;
+  }
+  const byId = new Map(g.items.map((it) => [it.id, it]));
+  const picked = order.map((id) => byId.get(id)).filter((it): it is NavItem => !!it);
+  const rest = g.items.filter((it) => !order.includes(it.id));
+  g.items = [...picked, ...rest];
+  markDirty();
+  Toast.success(`已按点击顺序排列 ${picked.length} 个站点，保存后生效`);
+}
+
+/** 编辑模式下点击站点行空白处也能按点击顺序勾选 / 取消。 */
+function onRowClick(event: MouseEvent, id: string) {
+  if (!editMode.value) return;
+  const target = event.target as HTMLElement | null;
+  if (target?.closest("input, button, a, label, textarea, select")) return;
+  toggleItemChecked(id, !selectedItemIds.value.includes(id));
+}
+
 function toggleEditMode() {
   if (groupEditMode.value) return;
   editMode.value = !editMode.value;
@@ -132,7 +177,51 @@ function selectGroup(id: string) {
   editMode.value = false;
   selectedItemIds.value = [];
   advancedOpenId.value = null;
+  catPickOpen.value = false;
 }
+
+/* ---------------- 窄屏分类选择框（手机 / 平板：收起为一个选择框，点击展开全部分类） ---------------- */
+
+const catPickOpen = ref(false);
+const catPickerEl = ref<HTMLElement | null>(null);
+
+function toggleCatPick() {
+  if (groupEditMode.value) return;
+  catPickOpen.value = !catPickOpen.value;
+}
+
+function closeCatPick() {
+  catPickOpen.value = false;
+}
+
+/** 点击选择框外部或按 Esc 关闭下拉。 */
+function onDocPointerDown(event: Event) {
+  if (!catPickOpen.value) return;
+  const target = event.target as Node | null;
+  if (target && catPickerEl.value?.contains(target)) return;
+  catPickOpen.value = false;
+}
+
+function onDocKeydown(event: KeyboardEvent) {
+  if (event.key === "Escape" && catPickOpen.value) {
+    catPickOpen.value = false;
+  }
+}
+
+/** 切换分类 / 编辑模式变化后关闭下拉，避免残留展开态。 */
+watch(groupEditMode, (on) => {
+  if (on) catPickOpen.value = false;
+});
+
+onMounted(() => {
+  document.addEventListener("pointerdown", onDocPointerDown, true);
+  document.addEventListener("keydown", onDocKeydown);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener("pointerdown", onDocPointerDown, true);
+  document.removeEventListener("keydown", onDocKeydown);
+});
 
 /* 当前分类被删除 / 结构变化后，清理失效的选择与状态 */
 watch(
@@ -263,15 +352,24 @@ function addItem() {
   });
 }
 
-function moveItem(group: NavGroup, index: number, delta: number) {
-  const j = index + delta;
-  if (j < 0 || j >= group.items.length) return;
-  [group.items[index], group.items[j]] = [group.items[j], group.items[index]];
-  markDirty();
-}
-
 function toggleAdvanced(id: string) {
-  advancedOpenId.value = advancedOpenId.value === id ? null : id;
+  const next = advancedOpenId.value === id ? null : id;
+  advancedOpenId.value = next;
+  if (!next) return;
+  // 展开后把「更多设置」滚到可视区域内，并避开底部常驻保存条，避免内容被遮挡
+  nextTick(() => {
+    const row = rootEl.value?.querySelector<HTMLElement>(".nav-adv-row");
+    if (!row) return;
+    const rect = row.getBoundingClientRect();
+    const bar = document.querySelector<HTMLElement>(".nav-savebar")?.getBoundingClientRect();
+    const bottomLimit = (bar ? bar.top : window.innerHeight) - 16;
+    const topLimit = 72;
+    if (rect.bottom > bottomLimit) {
+      window.scrollBy({ top: Math.ceil(rect.bottom - bottomLimit), behavior: "smooth" });
+    } else if (rect.top < topLimit) {
+      window.scrollBy({ top: Math.floor(rect.top - topLimit), behavior: "smooth" });
+    }
+  });
 }
 
 function removeItem(group: NavGroup, item: NavItem) {
@@ -323,7 +421,8 @@ async function onItemIconFile(event: Event, item: NavItem) {
     return;
   }
   try {
-    item.icon = await readImageData(file);
+    // 站点图标显示尺寸仅约 38px，上传时压缩到最长边 64px，避免配置与导航页体积膨胀
+    item.icon = await compressImage(file, { maxSize: 64 });
     markDirty();
     Toast.success("已设置图标，保存后生效");
   } catch (e) {
@@ -419,7 +518,8 @@ function onPick(targetId: string) {
     Toast.success(`已复制 ${items.length} 个站点到「${dstName}」`);
   } else {
     const ids = new Set(items.map((it) => it.id));
-    const moving = g.items.filter((it) => ids.has(it.id));
+    // 保持选中的点击顺序（items 已按点击先后排列），而不是按原分组内的顺序
+    const moving = items.slice();
     g.items = g.items.filter((it) => !ids.has(it.id));
     dst.items.push(...moving);
     Toast.success(`已移动 ${items.length} 个站点到「${dstName}」`);
@@ -547,8 +647,57 @@ function letterColorValue(item: NavItem): string {
     @drop="onDrop"
     @dragend="endDrag"
   >
-    <!-- 分类胶囊条 -->
-    <div class="nav-catbar">
+    <!-- 分类批量操作条：编辑分类时固定在分类条最上方 -->
+    <div v-if="groupEditMode" class="nav-batchbar nav-batchbar--top">
+      <label class="nav-check">
+        <NavTriCheckbox
+          :model-value="allGroupsChecked"
+          :indeterminate="someGroupsChecked"
+          aria-label="全选分类"
+          @update:model-value="toggleAllGroups"
+        />
+        全选分类
+      </label>
+      <span class="nav-batch-count" title="按勾选点击的先后顺序记录">已选 {{ selectedGroups.length }} 项（按点击顺序）</span>
+      <div class="nav-batchbar-acts">
+        <VButton
+          size="sm"
+          :disabled="selectedGroups.length < 2"
+          title="按点击选择的先后顺序排列选中的分类（排在最前，其余保持原顺序）"
+          @click="applyGroupSort"
+        >
+          保存排序
+        </VButton>
+        <VButton
+          size="sm"
+          :disabled="!selectedGroups.length"
+          title="禁用选中的分类（前台不显示）"
+          @click="setSelectedGroupsDisabled(false)"
+        >
+          禁用
+        </VButton>
+        <VButton
+          size="sm"
+          :disabled="!selectedGroups.length"
+          title="启用选中的分类"
+          @click="setSelectedGroupsDisabled(true)"
+        >
+          启用
+        </VButton>
+        <VButton
+          size="sm"
+          type="danger"
+          :disabled="!selectedGroups.length"
+          title="删除选中的分类及其全部站点"
+          @click="deleteSelectedGroups"
+        >
+          删除
+        </VButton>
+      </div>
+    </div>
+
+    <!-- 分类条：桌面端胶囊可换行；窄屏收进一个分类选择框，点击展开全部导航分类；分类编辑模式用带复选框的胶囊条 -->
+    <div class="nav-catbar" :class="{ 'is-group-edit': groupEditMode }">
       <div class="nav-pills" role="tablist" aria-label="站点分类">
         <template v-if="!groupEditMode">
           <button
@@ -576,6 +725,7 @@ function letterColorValue(item: NavItem): string {
           >
             <NavTriCheckbox
               :model-value="selectedGroupIds.includes(g.id)"
+              :order="selectedGroupIds.includes(g.id) ? selectedGroupIds.indexOf(g.id) + 1 : null"
               :aria-label="`选择分类「${g.name || '未命名'}」`"
               @update:model-value="(v) => toggleGroupChecked(g.id, v)"
             />
@@ -585,6 +735,48 @@ function letterColorValue(item: NavItem): string {
         </template>
         <span v-if="!groups.length" class="nav-hint">还没有分类，点右侧「新建分类」开始</span>
       </div>
+
+      <!-- 窄屏分类选择框（≤1279px）：收起当前分类，点击展开全部导航分类 -->
+      <div v-if="!groupEditMode && groups.length" ref="catPickerEl" class="nav-catpick" :class="{ 'is-open': catPickOpen }">
+        <button
+          type="button"
+          class="nav-catpick-btn"
+          aria-haspopup="listbox"
+          :aria-expanded="catPickOpen"
+          aria-label="选择导航分类"
+          title="点击展开全部导航分类"
+          @click="toggleCatPick"
+        >
+          <span class="nav-catpick-label">
+            <span class="nav-pill-name">{{ activeGroup?.name || "未命名" }}</span>
+            <span v-if="activeGroup?.disabled" class="nav-pill-off">已禁用</span>
+            <span v-else-if="activeGroup" class="nav-pill-count">{{ activeGroup.items.length }}</span>
+          </span>
+          <span class="nav-catpick-meta">
+            <span class="nav-pill-count" title="分类总数">{{ groups.length }}</span>
+            <NavIcon name="down" />
+          </span>
+        </button>
+        <div v-if="catPickOpen" class="nav-catpick-list" role="listbox" aria-label="全部导航分类">
+          <button
+            v-for="g in groups"
+            :key="g.id"
+            type="button"
+            class="nav-catpick-opt"
+            :class="{ 'is-active': g.id === activeGroupId, 'is-off': g.disabled }"
+            role="option"
+            :aria-selected="g.id === activeGroupId"
+            :title="g.name || '未命名'"
+            @click="selectGroup(g.id)"
+          >
+            <span class="nav-catpick-name">{{ g.name || "未命名" }}</span>
+            <span v-if="g.disabled" class="nav-pill-off">已禁用</span>
+            <span class="nav-pill-count">{{ g.items.length }}</span>
+            <NavIcon v-if="g.id === activeGroupId" name="check" class="nav-catpick-check" />
+          </button>
+        </div>
+      </div>
+
       <div class="nav-catbar-actions">
         <VButton size="sm" @click="addGroup">
           <template #icon><NavIcon name="folderPlus" /></template>
@@ -598,47 +790,6 @@ function letterColorValue(item: NavItem): string {
         >
           <template #icon><NavIcon :name="groupEditMode ? 'check' : 'edit'" /></template>
           {{ groupEditMode ? "完成" : "编辑" }}
-        </VButton>
-      </div>
-    </div>
-
-    <!-- 分类批量操作条 -->
-    <div v-if="groupEditMode" class="nav-batchbar nav-batchbar--top">
-      <label class="nav-check">
-        <NavTriCheckbox
-          :model-value="allGroupsChecked"
-          :indeterminate="someGroupsChecked"
-          aria-label="全选分类"
-          @update:model-value="toggleAllGroups"
-        />
-        全选分类
-      </label>
-      <span class="nav-batch-count">已选 {{ selectedGroups.length }} 项</span>
-      <div class="nav-batchbar-acts">
-        <VButton
-          size="sm"
-          :disabled="!selectedGroups.length"
-          title="禁用选中的分类（前台不显示）"
-          @click="setSelectedGroupsDisabled(false)"
-        >
-          禁用
-        </VButton>
-        <VButton
-          size="sm"
-          :disabled="!selectedGroups.length"
-          title="启用选中的分类"
-          @click="setSelectedGroupsDisabled(true)"
-        >
-          启用
-        </VButton>
-        <VButton
-          size="sm"
-          type="danger"
-          :disabled="!selectedGroups.length"
-          title="删除选中的分类及其全部站点"
-          @click="deleteSelectedGroups"
-        >
-          删除
         </VButton>
       </div>
     </div>
@@ -731,8 +882,16 @@ function letterColorValue(item: NavItem): string {
             />
             全选
           </label>
-          <span class="nav-batch-count">已选 {{ selectedItems.length }} 项</span>
+          <span class="nav-batch-count" title="按勾选点击的先后顺序记录">已选 {{ selectedItems.length }} 项（按点击顺序）</span>
           <div class="nav-batchbar-acts">
+            <VButton
+              size="sm"
+              :disabled="selectedItems.length < 2"
+              title="按点击选择的先后顺序排列选中的站点（排在最前，其余保持原顺序）"
+              @click="applyItemSort"
+            >
+              保存排序
+            </VButton>
             <VButton
               size="sm"
               :disabled="!selectedItems.length"
@@ -794,14 +953,16 @@ function letterColorValue(item: NavItem): string {
           <template v-for="(it, index) in activeGroup.items" :key="it.id">
             <VEntity
               class="nav-row"
-              :class="[rowDropClass(activeGroup.id, it.id), { 'is-disabled': it.disabled }]"
+              :class="[rowDropClass(activeGroup.id, it.id), { 'is-disabled': it.disabled, 'is-editing': editMode }]"
               :is-selected="editMode && selectedItemIds.includes(it.id)"
               :data-gid="activeGroup.id"
               :data-iid="it.id"
+              @click="onRowClick($event, it.id)"
             >
               <template v-if="editMode" #checkbox>
                 <NavTriCheckbox
                   :model-value="selectedItemIds.includes(it.id)"
+                  :order="selectedItemIds.includes(it.id) ? selectedItemIds.indexOf(it.id) + 1 : null"
                   :aria-label="`选择站点「${it.name || '未命名'}」`"
                   @update:model-value="(v) => toggleItemChecked(it.id, v)"
                 />
@@ -846,7 +1007,7 @@ function letterColorValue(item: NavItem): string {
                 </div>
               </template>
               <template v-if="!editMode" #end>
-                <div class="nav-row-actions">
+                <div class="nav-row-actions" @click.stop>
                   <button
                     type="button"
                     class="nav-iconbtn"
@@ -857,26 +1018,6 @@ function letterColorValue(item: NavItem): string {
                     @click="toggleAdvanced(it.id)"
                   >
                     <NavIcon name="tune" />
-                  </button>
-                  <button
-                    type="button"
-                    class="nav-iconbtn"
-                    title="上移"
-                    aria-label="上移"
-                    :disabled="index === 0"
-                    @click="moveItem(activeGroup, index, -1)"
-                  >
-                    <NavIcon name="up" />
-                  </button>
-                  <button
-                    type="button"
-                    class="nav-iconbtn"
-                    title="下移"
-                    aria-label="下移"
-                    :disabled="index === activeGroup.items.length - 1"
-                    @click="moveItem(activeGroup, index, 1)"
-                  >
-                    <NavIcon name="down" />
                   </button>
                   <button
                     type="button"
@@ -897,7 +1038,7 @@ function letterColorValue(item: NavItem): string {
                 <div class="nav-adv">
                   <div class="nav-adv-head">
                     <span class="nav-adv-title">更多设置</span>
-                    <span class="nav-adv-tip">图标 / 首字 / 首字颜色 / 徽标底色，留空图标地址时显示首字</span>
+                    <span class="nav-adv-tip">留空图标地址时显示首字</span>
                     <VButton
                       size="xs"
                       title="清空图标地址、取图标域名、自定义首字、首字颜色和徽标底色"
@@ -905,6 +1046,30 @@ function letterColorValue(item: NavItem): string {
                     >
                       恢复默认
                     </VButton>
+                    <div class="nav-adv-quick">
+                      <label class="nav-adv-quickfield">
+                        <span>徽标底色</span>
+                        <input
+                          class="nav-input nav-input--color"
+                          type="color"
+                          :value="tintValue(it)"
+                          aria-label="徽标底色"
+                          title="徽标底色（随「恢复默认」一并清空）"
+                          @input="onTintInput($event, it)"
+                        />
+                      </label>
+                      <label class="nav-adv-quickfield">
+                        <span>首字颜色</span>
+                        <input
+                          class="nav-input nav-input--color"
+                          type="color"
+                          :value="letterColorValue(it)"
+                          aria-label="首字颜色"
+                          title="首字颜色（随「恢复默认」一并清空）"
+                          @input="onLetterColorInput($event, it)"
+                        />
+                      </label>
+                    </div>
                   </div>
                   <div class="nav-adv-grid">
                     <div class="nav-adv-field nav-adv-field--full">
@@ -919,11 +1084,9 @@ function letterColorValue(item: NavItem): string {
                           aria-label="图标地址"
                           @input="markDirty"
                         />
-                        <label class="nav-file-btn" title="从本地选择图片，自动转成内联图标">
-                          <VButton size="sm" tabindex="-1">
-                            <template #icon><NavIcon name="upload" /></template>
-                            上传图片
-                          </VButton>
+                        <label class="nav-upload-btn" title="从本地选择图片，自动转成内联图标">
+                          <NavIcon name="upload" />
+                          <span>上传图片</span>
                           <input
                             type="file"
                             accept="image/png,image/jpeg,image/webp,image/gif"
@@ -955,38 +1118,6 @@ function letterColorValue(item: NavItem): string {
                         @input="markDirty"
                       />
                     </label>
-                    <div class="nav-adv-field">
-                      <span>徽标底色</span>
-                      <div class="nav-adv-inline">
-                        <input
-                          class="nav-input nav-input--color"
-                          type="color"
-                          :value="tintValue(it)"
-                          aria-label="徽标底色"
-                          @input="onTintInput($event, it)"
-                        />
-                        <VButton size="xs" title="恢复无底色" @click="(it.tint = ''), markDirty()">用默认</VButton>
-                      </div>
-                    </div>
-                    <div class="nav-adv-field">
-                      <span>首字颜色</span>
-                      <div class="nav-adv-inline">
-                        <input
-                          class="nav-input nav-input--color"
-                          type="color"
-                          :value="letterColorValue(it)"
-                          aria-label="首字颜色"
-                          @input="onLetterColorInput($event, it)"
-                        />
-                        <VButton
-                          size="xs"
-                          title="恢复默认首字颜色"
-                          @click="(it.letterColor = ''), markDirty()"
-                        >
-                          用默认
-                        </VButton>
-                      </div>
-                    </div>
                   </div>
                 </div>
               </td>
@@ -997,10 +1128,10 @@ function letterColorValue(item: NavItem): string {
     </div>
 
     <p v-if="!groupEditMode" class="nav-hint nav-sites-tip">
-      按住站点左侧的圆点可拖动排序，也能直接拖到其它分类；所有改动在顶部「保存」后生效。
+      按住站点左侧的圆点可拖动排序，也能直接拖到其它分类；进入「编辑」后按想要的顺序逐个勾选（勾选先后会显示序号），再点「保存排序」即可按点击顺序排列；所有改动在顶部「保存」后生效。
     </p>
     <p v-else class="nav-hint nav-sites-tip">
-      勾选要处理的分类型，可批量禁用、启用或删除；退出编辑后点击胶囊切换分类。
+      勾选要处理的分类型，可批量禁用、启用或删除；按想要的顺序逐个勾选分类后点「保存排序」可按点击顺序排列分类。退出编辑后点击胶囊切换分类。
     </p>
 
     <NavPickGroupModal

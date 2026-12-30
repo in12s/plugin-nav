@@ -1,11 +1,13 @@
 <script setup lang="ts">
 /**
  * 网址导航后台（Halo Console 原生页面）：
- * 顶部 VPageHeader + 标签页（站点 / 配置 / 主题 / 预览 / AI 创作）+ 底部常驻保存条。
- * 所有修改先落在本地 spec 上，点「保存」或按 Ctrl/Cmd+S 才写入后端；离开页面前会提示未保存修改。
+ * 顶部 VPageHeader + 标签页（站点 / 配置 / 页面设计）+ 底部常驻保存条。
+ * 文本类修改先落在本地 spec 上，点「保存」或按 Ctrl/Cmd+S 才写入后端；页面设计标签页不显示底部保存条。
+ * 开关类控件（配置页的时间、图标、站内导航开关）与页面设计的启用 / 复制 / 删除操作切换后直接保存并提示「已保存」。
+ * 「AI 创作」已合并到页面设计工作室的 AI 分区（可选站点设计 / 页面设计），旧的 ?tab=ai 会落到页面设计标签页。
  */
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { onBeforeRouteLeave } from "vue-router";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { onBeforeRouteLeave, useRoute } from "vue-router";
 import {
   Dialog,
   Toast,
@@ -31,9 +33,7 @@ import { resetAiSession } from "@/stores/ai";
 import { resetThemeAiSession } from "@/stores/themeAi";
 import SitesTab from "@/components/SitesTab.vue";
 import SettingsTab from "@/components/SettingsTab.vue";
-import ThemeTab from "@/components/ThemeTab.vue";
-import PreviewTab from "@/components/PreviewTab.vue";
-import AiTab from "@/components/AiTab.vue";
+import DesignsTab from "@/components/DesignsTab.vue";
 
 const spec = ref<NavSpec | null>(null);
 const loading = ref(true);
@@ -41,9 +41,18 @@ const loadError = ref("");
 /** 每次加载递增，忽略更早发出的慢响应。 */
 let loadToken = 0;
 
+const route = useRoute();
+const TAB_IDS = ["sites", "config", "designs"];
+/** 旧链接 ?tab=ai（原独立「AI 创作」标签页）统一落到「页面设计」。 */
+function tabOf(value: unknown): string | null {
+  if (value === "ai") return "designs";
+  return typeof value === "string" && TAB_IDS.includes(value) ? value : null;
+}
+const initialTab = tabOf(route.query.tab) ?? "sites";
+
 const dirty = ref(false);
 const saving = ref(false);
-const activeTab = ref("sites");
+const activeTab = ref(initialTab);
 /** 全量替换配置（放弃修改 / 409 重新加载）后递增，强制重建标签页内容以丢弃旧的编辑状态。 */
 const rekey = ref(0);
 
@@ -79,9 +88,21 @@ onMounted(load);
 
 /* ---------------- 保存 ---------------- */
 
-async function save() {
+let saveQueued = false;
+
+let saveMessage = "";
+
+async function save(message?: unknown) {
   const current = spec.value;
-  if (!current || saving.value) return;
+  if (!current) return;
+  // 组件上的 @click="save()" 写成 @click="save" 会把原生事件对象当消息传入，这里只接受字符串
+  const text = typeof message === "string" ? message.trim() : "";
+  if (saving.value) {
+    if (text) saveMessage = text;
+    saveQueued = true;
+    return;
+  }
+  if (text) saveMessage = text;
   const invalid = validateSpec(current);
   if (invalid) {
     Toast.error(invalid);
@@ -93,7 +114,7 @@ async function save() {
     // 尽量保留当前对象与列表引用（展开/选中状态不丢），只同步后端规范化后的字段
     syncSpecInPlace(current, res.state);
     dirty.value = false;
-    Toast.success("已保存");
+    Toast.success(saveMessage || "已保存");
   } catch (error) {
     const conflict = conflictStateOf(error);
     if (conflict) {
@@ -117,6 +138,12 @@ async function save() {
     }
   } finally {
     saving.value = false;
+    const nextMessage = saveMessage;
+    saveMessage = "";
+    if (saveQueued) {
+      saveQueued = false;
+      void save(nextMessage || undefined);
+    }
   }
 }
 
@@ -146,6 +173,14 @@ function onBeforeUnload(event: BeforeUnloadEvent) {
   event.preventDefault();
   event.returnValue = "";
 }
+
+watch(
+  () => route.query.tab,
+  (tab) => {
+    const next = tabOf(tab);
+    if (next) activeTab.value = next;
+  }
+);
 
 onMounted(() => {
   window.addEventListener("keydown", onKeydown);
@@ -217,20 +252,15 @@ onBeforeRouteLeave((_to, _from, next) => {
           <SitesTab :key="`sites-${rekey}`" :spec="spec" @dirty="markDirty" />
         </VTabItem>
         <VTabItem id="config" label="配置">
-          <SettingsTab :key="`config-${rekey}`" :spec="spec" @dirty="markDirty" />
+          <SettingsTab :key="`config-${rekey}`" :spec="spec" @dirty="markDirty" @save-now="save" />
         </VTabItem>
-        <VTabItem id="theme" label="主题">
-          <ThemeTab :key="`theme-${rekey}`" :spec="spec" @dirty="markDirty" />
-        </VTabItem>
-        <VTabItem id="preview" label="预览">
-          <PreviewTab :spec="spec" />
-        </VTabItem>
-        <VTabItem id="ai" label="AI 创作">
-          <AiTab :spec="spec" @dirty="markDirty" />
+        <VTabItem id="designs" label="页面设计">
+          <DesignsTab :key="`designs-${rekey}`" :spec="spec" @dirty="markDirty" @save-now="save" />
         </VTabItem>
       </VTabs>
 
-      <div class="nav-savebar">
+      <!-- 页面设计标签页不显示底部「放弃修改 / 保存」栏；设计工作室顶部保存栏保持不变 -->
+      <div v-if="activeTab !== 'designs'" class="nav-savebar">
         <span v-if="dirty" class="nav-savebar-dot" aria-hidden="true"></span>
         <span class="nav-savebar-text">
           <template v-if="dirty">有未保存的修改</template>
@@ -240,7 +270,7 @@ onBeforeRouteLeave((_to, _from, next) => {
         </span>
         <div class="nav-savebar-actions">
           <VButton size="sm" :disabled="!dirty || saving" @click="discardChanges">放弃修改</VButton>
-          <VButton size="sm" type="primary" :loading="saving" :disabled="!dirty" @click="save">
+          <VButton size="sm" type="primary" :loading="saving" :disabled="!dirty" @click="save()">
             <template #icon><NavIcon name="save" /></template>
             保存
           </VButton>

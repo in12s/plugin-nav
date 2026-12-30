@@ -1,16 +1,19 @@
 /**
  * 访问插件在 Halo Console 暴露的自定义接口：
- * GET  /apis/console.api.eunsio.github.io/v1alpha1/state   读取配置
- * PUT  /apis/console.api.eunsio.github.io/v1alpha1/state   保存配置（带 rev 乐观锁）
- * GET  /apis/console.api.eunsio.github.io/v1alpha1/export  导出 JSON
- * GET  /apis/console.api.eunsio.github.io/v1alpha1/html    导出静态 HTML
+ * GET  /apis/console.api.cn.in12/v1alpha1/state   读取配置
+ * PUT  /apis/console.api.cn.in12/v1alpha1/state   保存配置（带 rev 乐观锁）
+ * GET  /apis/console.api.cn.in12/v1alpha1/html    导出静态 HTML
  *
  * 所有请求带 mute: true：宿主 axios 拦截器会对每个非 mute 的错误弹自带 toast，
  * 而本插件接口错误体是 { error: "中文" }，不 mute 会与页面自己的提示重复。
  */
 import { axiosInstance } from "@halo-dev/api-client";
 import type {
+  NavAiModelsResult,
   NavAiRequest,
+  NavSiteAdminGroup,
+  NavSiteAdminItem,
+  NavSiteGroupsResult,
   NavAiResult,
   NavAiStatus,
   NavAiThemeChange,
@@ -19,9 +22,10 @@ import type {
   NavSpec,
 } from "@/types/nav";
 import { normalizeSpec } from "@/utils/nav";
+import { normalizeAiModels } from "@/utils/aiModel";
 import { normalizeTheme } from "@/utils/theme";
 
-export const CONSOLE_API_BASE = "/apis/console.api.eunsio.github.io/v1alpha1";
+export const CONSOLE_API_BASE = "/apis/console.api.cn.in12/v1alpha1";
 
 /** Halo 站点可能部署在子路径下，从当前 Console 地址反推上下文路径。 */
 export const CONTEXT_PATH = window.location.pathname.replace(/\/console\/.*$/, "");
@@ -134,23 +138,6 @@ function filenameFromDisposition(header: string | undefined, fallback: string): 
   return plain?.[1] || fallback;
 }
 
-export async function exportJson(): Promise<void> {
-  try {
-    const res = await axiosInstance.get(`${CONSOLE_API_BASE}/export`, {
-      ...(SILENT as object),
-      responseType: "blob",
-    });
-    const headers = (res.headers ?? {}) as Record<string, string | undefined>;
-    const filename = filenameFromDisposition(
-      headers["content-disposition"],
-      "nav-site.json"
-    );
-    triggerBlobDownload(res.data as Blob, filename);
-  } catch (error) {
-    throw toApiError(error);
-  }
-}
-
 export interface HtmlExportResult {
   source: string;
   stale: boolean;
@@ -203,12 +190,56 @@ export async function fetchAiStatus(): Promise<NavAiStatus> {
   try {
     const { data } = await axiosInstance.get(`${CONSOLE_API_BASE}/ai`, SILENT);
     const body = (data ?? {}) as Partial<NavAiStatus>;
+    const available = body.available === true;
     return {
-      available: body.available === true,
+      available,
       foundationEnabled: body.foundationEnabled === true,
       modelReady: body.modelReady === true,
       reason: typeof body.reason === "string" ? body.reason : "",
+      canChooseModel: body.canChooseModel === undefined ? available : body.canChooseModel === true,
     };
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+/** GET /ai-models：读取可供选择的已启用语言模型（首项默认由 isDefault 标记）。 */
+export async function fetchAiModels(): Promise<NavAiModelsResult> {
+  try {
+    const { data } = await axiosInstance.get(`${CONSOLE_API_BASE}/ai-models`, SILENT);
+    return normalizeAiModels(data as Partial<NavAiModelsResult>);
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+/** GET /site-groups：读取站内导航各分组当前聚合出的条目（含隐藏项），用于后台编辑覆盖与手动条目。 */
+export async function fetchSiteGroups(): Promise<NavSiteAdminGroup[]> {
+  try {
+    const { data } = await axiosInstance.get(`${CONSOLE_API_BASE}/site-groups`, SILENT);
+    const body = (data ?? {}) as Partial<NavSiteGroupsResult>;
+    const list = Array.isArray(body.groups) ? body.groups : [];
+    const item = (raw: Partial<NavSiteAdminItem>): NavSiteAdminItem => ({
+      name: String(raw.name ?? "").trim(),
+      url: String(raw.url ?? "").trim(),
+      hidden: raw.hidden === true,
+      pinned: raw.pinned === true,
+      contentPinned: raw.contentPinned === true,
+      title: raw.title == null || String(raw.title).trim() === "" ? null : String(raw.title).trim(),
+      link: raw.link == null || String(raw.link).trim() === "" ? null : String(raw.link).trim(),
+    });
+    return list
+      .filter((g) => g && typeof g === "object" && String(g.key ?? "").trim())
+      .map((g) => ({
+        key: String(g.key ?? "").trim(),
+        kind: String(g.kind ?? "").trim(),
+        title: String(g.title ?? "").trim(),
+        path: String(g.path ?? "").trim(),
+        enabled: g.enabled !== false,
+        max: Number.isFinite(Number(g.max)) ? Number(g.max) : 12,
+        auto: Array.isArray(g.auto) ? g.auto.map(item) : [],
+        manual: Array.isArray(g.manual) ? g.manual.map(item) : [],
+      }));
   } catch (error) {
     throw toApiError(error);
   }
@@ -285,6 +316,7 @@ export async function generateAiTheme(
         outputTokens: Number(body.usage?.outputTokens ?? 0),
       },
       finishReason: String(body.finishReason ?? ""),
+      summary: typeof body.summary === "string" ? body.summary : "",
     };
   } catch (error) {
     throw toApiError(error);

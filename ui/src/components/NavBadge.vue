@@ -141,16 +141,21 @@ onBeforeUnmount(() => {
   inset: 0;
   width: 100%;
   height: 100%;
-  padding: 4px;
+  border-radius: inherit;
   box-sizing: border-box;
   object-fit: contain;
-  background: #fff;
   opacity: 0;
   transition: opacity 0.2s ease;
 }
 
 .nav-badge.is-loaded .nav-badge-img {
   opacity: 1;
+}
+
+/* 图标加载成功后去掉徽章底色与描边，让图标铺满整个徽章（与前台 .badge.ok 一致） */
+.nav-badge.is-loaded {
+  background: transparent !important;
+  border-color: transparent !important;
 }
 
 .nav-badge.is-loaded .nav-badge-letter {

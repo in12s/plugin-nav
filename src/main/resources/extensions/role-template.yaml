@@ -14,17 +14,25 @@ rules:
   # （GET /apis/<group>/<version>/<resource> -> verb=list；路径里带 {name} 的 GET 才是 get）。
   # 本插件的 Console 接口路径都没有 {name} 段，所以读取类接口必须授予 list；
   # 保存配置是 PUT，对应 update。这里按最小权限只授予实际用到的动词。
-  - apiGroups: ["console.api.eunsio.github.io"]
-    resources: ["session", "export", "html"]
+  - apiGroups: ["console.api.cn.in12"]
+    resources: ["html"]
     verbs: ["list"]
-  - apiGroups: ["console.api.eunsio.github.io"]
+  - apiGroups: ["console.api.cn.in12"]
     resources: ["state"]
     verbs: ["list", "update"]
   # AI 创作：GET /ai 读取可用性（无资源名 → list），POST /ai 生成草稿（集合 POST → create）
-  - apiGroups: ["console.api.eunsio.github.io"]
+  - apiGroups: ["console.api.cn.in12"]
     resources: ["ai"]
     verbs: ["list", "create"]
   # AI 主题：POST /ai-theme 按提示词生成/修改导航主题样式（集合 POST → create）
-  - apiGroups: ["console.api.eunsio.github.io"]
+  - apiGroups: ["console.api.cn.in12"]
     resources: ["ai-theme"]
     verbs: ["create"]
+  # AI 模型列表：GET /ai-models 读取可选语言模型（无资源名 → list）
+  - apiGroups: ["console.api.cn.in12"]
+    resources: ["ai-models"]
+    verbs: ["list"]
+  # 站内导航条目编辑：GET /site-groups 读取各分组聚合出的条目（无资源名 → list）
+  - apiGroups: ["console.api.cn.in12"]
+    resources: ["site-groups"]
+    verbs: ["list"]
