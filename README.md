@@ -7,7 +7,7 @@
 </p>
 
 <h1 align="center">plugin-nav 网址导航</h1>
-<p align="center">Halo 2.27+（已适配 2.28）网址导航插件：外部站点导航 + 站内内容导航 + 页面设计工作室 + 可选 AI 生成，前后台一体，由 Halo 实时渲染。</p>
+<p align="center">Halo 2.28+ 网址导航插件：外部站点导航 + 站内内容导航 + 页面设计工作室 + 可选 AI 生成，前后台一体，由 Halo 实时渲染。</p>
 <p align="center">
   <a href="https://github.com/in12s/plugin-nav/releases"><strong>下载安装包</strong></a> ·
   <a href="#快速开始"><strong>快速开始</strong></a> ·
@@ -21,7 +21,7 @@
 </p>
 <p align="center">
   <a href="https://github.com/in12s/plugin-nav/releases"><img src="docs/assets/release.svg" alt="Release: v1.0.0"></a>
-  <img src="docs/assets/halo.svg" alt="Compatibility: Halo >= 2.27.0, tested on 2.28">
+  <img src="docs/assets/halo.svg" alt="Compatibility: Halo 2.28+">
   <img src="docs/assets/java.svg" alt="Runtime: Java 21">
   <img src="docs/assets/tests.svg" alt="Tests: Java 156, UI 68">
   <a href="LICENSE"><img src="docs/assets/license.svg" alt="License: GPL-3.0"></a>
@@ -91,7 +91,7 @@
 
 ### 1. 安装到 Halo
 
-在 [Releases](https://github.com/in12s/plugin-nav/releases) 下载最新 `plugin-nav-1.0.0.jar`，在 Halo 2.27+（含 2.28）的 Console →「插件」→ 上传安装并启用。
+在 [Releases](https://github.com/in12s/plugin-nav/releases) 下载最新 `plugin-nav-1.0.0.jar`，在 Halo 2.28+ 的 Console →「插件」→ 上传安装并启用。
 
 > 首次启用由 Halo 创建预置 `NavConfig/default`（带 `halo.run/do-not-overwrite: "true"` 标签，插件重启/升级不会覆盖你在后台改过的配置）。
 
@@ -260,14 +260,6 @@ spec:
 - 预置数据：`src/main/resources/extensions/nav-config.yaml`（8 个常用分类、95 个站点、4 个搜索引擎，`faviconEnabled: false`、`engineFaviconEnabled: false`）。
 - 校验规则：`NavValidator`（URL 仅允许 http/https；图片仅允许 http(s) 或 png/jpeg/webp/gif 的 data URI；名称 / 数量 / 图片大小 / 自定义代码长度有上限）。
 - 备份与迁移：Console →「插件」→ 本插件详情页查看/编辑 `NavConfig` 对象；或使用「导出 HTML」保留静态页。
-
-### 升级与数据兼容（旧组 → v1.0.0）
-
-旧版（历史 1.3.0 及以前）的自定义模型组为 `eunsio.github.io/v1alpha1`，v1.0.0 起改为 `cn.in12/v1alpha1`（Java 包名 `io.github.eunsio.nav` → `cn.in12.nav`，Console API 组 `console.api.eunsio.github.io` → `console.api.cn.in12`）。Halo 的自定义模型按 GVK 存储，**旧对象不会自动迁移**：升级到 v1.0.0 后，旧 `eunsio.github.io/v1alpha1 NavConfig/default` 不再被读取，插件会在首次访问 `/nav` 或后台时新建预置的 `cn.in12/v1alpha1 NavConfig/default`。处理方式：
-
-- 旧站点如需保留原配置，请在升级前于 Console「插件 → 网址导航 → 自定义模型」复制旧 `NavConfig/default` 的 `spec`，升级后在新的 `NavConfig/default` 中保存（或在「配置」页重新录入）；也可在 Console 查看旧对象后手动迁移。
-- 确认不再需要后，可在 Console 的旧 `NavConfig` 对象上删除 `default`（避免残留孤儿对象）；旧角色模板绑定同样需要重新分配 `plugin-nav-role-manage` 权限给非管理员账号。
-- 站点内容（文章、页面、分类、标签）不受影响；本插件不删除、不修改任何旧对象。
 
 ## 架构与源码构建
 
@@ -486,13 +478,12 @@ cd ui && node --test tests/*.test.ts   # 7 个文件 / 68 项
 - **禁用插件**（Console → 插件 → 停用）：`/nav`、Console 页面与 Console API 停止服务，后台任务全部终止，`NavConfig/default` 保留不动；重新启用后数据仍在。
 - **卸载插件**（Console → 插件 → 卸载）：Halo 只移除插件 JAR，**不会自动删除自定义模型 `NavConfig/default`**，重新安装后可继续使用原数据。
 - **彻底删除数据**：卸载前后均可手动删除 Console → 插件 → 本插件 →「自定义模型 / NavConfig」中的 `default` 对象（API：`DELETE /apis/cn.in12/v1alpha1/navconfigs/default`）；删除后再次启用会按预置 `extensions/nav-config.yaml` 重新创建。
-- 旧版本（≤ v1.3.0）遗留的 `eunsio.github.io/v1alpha1 NavConfig/default` 不会被自动读取或删除，处理方式见上文「升级与数据兼容（旧组 → v1.0.0）」。
 
 </details>
 
 ## 文档与贡献
 
-- **测试与审查**：[人工测试与审查记录](docs/MANUAL-TEST.md)（权限分配、站内内容聚合、配置校验、生命周期、性能与安全自查，以及真实 Halo 2.27.4 与 2.28.0 上的浏览器端到端验证）
+- **测试与审查**：[人工测试与审查记录](docs/MANUAL-TEST.md)（权限分配、站内内容聚合、配置校验、生命周期、性能与安全自查，以及真实 Halo 2.28.0 上的浏览器端到端验证）
 - **界面截图**：[docs/screenshots](docs/screenshots)
 - **上架资料**：`deploy/store-assets/SUBMIT.md`（应用市场提交说明）
 - **变更记录**：[Releases](https://github.com/in12s/plugin-nav/releases)
@@ -502,7 +493,7 @@ cd ui && node --test tests/*.test.ts   # 7 个文件 / 68 项
 
 ## 已知说明
 
-- 目标 Halo：`>=2.27.0`（Java 21）；本地在 Halo 2.27.4 与 2.28.0 + H2 上均实测通过。
+- 目标 Halo：`2.28+`（Java 21）；本地在 Halo 2.28.0 + H2 上实测通过。
 - 预置的 8 个分类、95 个站点只是示例数据，首次初始化后可在后台删除或替换。
 - 设计工作室 AI 分区、AI 生成样式均为**可选功能**：需安装官方插件 AI Foundation（`>=1.4.0 & <2.0.0`）并配置支持结构化输出的语言模型作为默认语言模型；未安装或未配置时 AI 分区给出明确引导，其余功能完全不受影响。AI 生成的内容（分类、站点、主题样式）未经人工逐项校验，不代表开发者推荐；主题改动只作用于当前草稿、不点保存不生效，可随时撤销，应用到站点前请管理员自行确认。
 - 6 套预制模板自带原始 CSS / JavaScript 以呈现各自外观（历史设计已保存的自定义代码照旧输出），仅在正式导航页生效，后台预览只应用 CSS、不执行自定义 JavaScript。

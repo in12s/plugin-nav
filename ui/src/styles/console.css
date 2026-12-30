@@ -1078,7 +1078,7 @@
     gap: 6px 3px;
   }
 
-  /* Halo 2.28 起 VButton 的 xs 尺寸改由组件库 token 驱动（左右内边距仍为 8px，按钮比 2.27 宽 2px），
+  /* Halo 2.28 的 VButton xs 尺寸由组件库 token 驱动（左右内边距 8px），
    * 极窄屏下略微收紧左右内边距，避免整组取色被挤到第二行 */
   .nav-adv-head .btn-xs {
     padding-left: 6px;
