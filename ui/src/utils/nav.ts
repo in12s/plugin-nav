@@ -55,7 +55,9 @@ export const SITE_DEFAULT_PATHS: Record<string, string> = {
   tags: "/tags/",
 };
 export const FAVICON_SERVICE = "https://favicon.im/";
-export const DEFAULT_LOGO_URL = "/nav/logo.png";
+/** 后台预览默认 Logo：按 Console 所在上下文路径推导，兼容子路径部署。 */
+const CONSOLE_CONTEXT_PATH = typeof window === "undefined" ? "" : window.location.pathname.replace(/\/console\/.*$/, "");
+export const DEFAULT_LOGO_URL = `${CONSOLE_CONTEXT_PATH}/nav/logo.png`;
 
 const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
 const IMAGE_DATA_RE = /^data:image\/(png|jpe?g|webp|gif);base64,/i;

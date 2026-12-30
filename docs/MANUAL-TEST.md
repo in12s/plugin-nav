@@ -3,7 +3,7 @@
 > 本文件记录在真实 Halo 2.27.4 与 2.28.0 上的功能、权限、安全与性能实测结论，供应用市场审核复核。历史轮次的逐条记录不再保留，需要时见仓库 git 提交历史。
 >
 > 测试环境：Halo 2.27.4 与 2.28.0（H2，Windows 本地，deployment 模式），Halo 测试服务 `http://localhost:18090`。
-> 当前制品：`build/libs/plugin-nav-1.0.0.jar`（**748074 字节**，sha256 `15ce097509434fcdbf002f4cd14c1e6d60ccd408d33aebc4a09e75824bb67ec6`，已同步 `deploy/store-assets/plugin-nav-1.0.0.jar`）。
+> 当前制品：`build/libs/plugin-nav-1.0.0.jar`（**748330 字节**，sha256 `3f4c9ddba1fe06352e261c9e12f6aafd83244e7c5a469b82da432bb13d71a0db`，已同步 `deploy/store-assets/plugin-nav-1.0.0.jar`）。
 > 测试账号：`admin`（超级管理员）、`navtester`（普通用户，仅分配角色模板 `plugin-nav-role-manage`）、`navnobody`（普通用户，仅默认 `guest`，未分配本插件角色）。
 
 ## 1. 自动化单元测试
@@ -13,7 +13,7 @@
 | 测试类 | 用例数 | 失败 | 覆盖内容 |
 |---|---|---|---|
 | `NavPluginTest` | 2 | 0 | 注册/注销 `NavConfig` Scheme；命名空间归属断言（模型组 `cn.in12` 不以 `run.halo` 开头、不以 `.halo.run` 结尾，Console API 组 `console.api.cn.in12`，主类包名 `cn.in12.nav` 非 `run.halo.*`） |
-| `NavRenderTest` | 19 | 0 | 前台渲染、占位符、页脚链接、拼音搜索键、徽标、favicon 开关、禁用分组/条目跳过、校验器归一与拒绝；站内内容分组渲染/转义/空分组跳过/默认值与 1~50 校验/标题 24 字截断；常规与站内面板分开输出、无站内内容时隐藏切换控件；自定义 CSS/JS 裁剪与长度限制、HTML 转义；**默认 Logo 改用静态路由 `/nav/logo.png`**、自定义 Logo 保留 |
+| `NavRenderTest` | 19 | 0 | 前台渲染、占位符、页脚链接、拼音搜索键、徽标、favicon 开关、禁用分组/条目跳过、校验器归一与拒绝；站内内容分组渲染/转义/空分组跳过/默认值与 1~50 校验/标题 24 字截断；常规与站内面板分开输出、无站内内容时隐藏切换控件；自定义 CSS/JS 裁剪与长度限制、HTML 转义；**默认 Logo 不写死根路径、由页内脚本按当前访问路径推导同目录 `logo.png`**（`logoAttr` / `faviconHref`、`navDefaultLogo`）、自定义 Logo 原样输出到 `src` 与 favicon |
 | `NavPageRouterTest` | 4 | 0 | `/nav` 弱 `ETag` 对同内容稳定、内容变更即变；`If-None-Match` 弱/强比较；`If-None-Match` 命中返回 304（零字节）；内置 Logo 静态路由 `Cache-Control: public, max-age=31536000, immutable` |
 | `NavSiteContentTest` | 19 | 0 | 站内内容归一（默认值、路径归一、非法值拒绝、自定义分组、手动条目与覆盖、条目顺序与隐藏清理、标题/条数上限）；聚合顺序与覆盖、跳过禁用/空分组、自定义分组按路径聚合、跳过隐藏手动条目、客户端失败降级空列表；`inspect` 返回全量条目（含隐藏、不限条数）；**15 秒 TTL 缓存命中且保存后失效**、TTL 过期、`onSaved` 触发失效；`pathOf` 路径提取；页面输出分组 key 为 `data-rkey` |
 | `RoleTemplateTest` | 2 | 0 | 解析 `extensions/role-template.yaml`：只读资源 `html` 必须且仅授予 `list`；`state` 授予 `list`+`update`；`ai` 授予 `list`+`create`；`ai-theme` 必须且仅授予 `create`；`ai-models`、`site-groups` 授予 `list`；**资源集合必须与 Console 接口一一对应（`html/state/ai/ai-theme/ai-models/site-groups`，不残留已删除的 `session`/`export`）**；所有 `apiGroups` 以 `console.api.` 开头且非 Halo 保留命名空间；只读资源不得被授予写动词 |
@@ -168,8 +168,8 @@ v1.0.0 默认预置 **8 个分类 / 95 个站点**（`extensions/nav-config.yaml
 
 | 指标 | 优化前 | 优化后 |
 |---|---|---|
-| 默认 Logo 传输 | 页面内联 141KB 源图的 base64（约 188KB，占页面约 62%） | HTML 不内联 base64，默认 Logo 引用静态路由 `/nav/logo.png`（128px PNG，11,498 B，`public, max-age=31536000, immutable`） |
-| `/nav` 文档体积（未压缩 → gzip 传输） | 约 303,798 B → 170,328 B | **115,699 B → 26,910 B**（页面内 0 个 base64 内联图片，默认 Logo 走静态路由） |
+| 默认 Logo 传输 | 页面内联 141KB 源图的 base64（约 188KB，占页面约 62%） | HTML 不内联 base64；默认 Logo 不写死根路径，由页内脚本按当前访问路径推导同目录 `logo.png`（`/nav` → `/nav/logo.png`、反代 `nav.xxx/` → `/logo.png`，128px PNG 11,498 B，路由 `public, max-age=31536000, immutable`）；自定义 Logo 原样输出到 `src` 与 favicon |
+| `/nav` 文档体积（未压缩 → gzip 传输） | 约 303,798 B → 170,328 B | **115,699 B → 26,910 B**（页面内 0 个 base64 内联图片；Logo 修复后 115,984 B → 27,082 B） |
 | 命中 `If-None-Match` 重复访问 | 每次完整返回 HTML | 304 零字节，`Cache-Control: no-cache` + 弱 ETag |
 | 站内内容聚合（`/nav` 与 `GET /site-groups`） | 每次请求都查询 Halo 扩展存储 | 15 秒 TTL 缓存（`NavSiteContentService.CACHE_TTL_SECONDS = 15`），保存配置后 `onSaved` 立即失效 |
 | 图片上传 | 原图直传（可达 300KB） | 前端压缩：页面 Logo ≤256px、站点图标 ≤64px，优先 WebP，失败回退 PNG（`ui/src/utils/file.ts`） |
@@ -214,14 +214,22 @@ v1.0.0 默认预置 **8 个分类 / 95 个站点**（`extensions/nav-config.yaml
 
 | 类别 | 内容 | 验证 |
 |---|---|---|
-| P0 性能 | 默认 Logo 不内联 base64、改走 `/nav/logo.png` 静态长缓存路由（128px PNG）；`/nav` 弱 ETag + 304 + 安全响应头；避免大 base64 内联与重复渲染 | `NavPageRouterTest` 4 项；curl 实测响应头（`ETag`、`Cache-Control: no-cache`、`X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer`）；实测 `/nav` 115,699 B（gzip 26,910 B，页面 0 个内联 base64 图片）；`If-None-Match` 命中 304 零字节；`/nav/logo.png` 11,498 B（`public, max-age=31536000, immutable`）；限速 2Mbps/120ms 下工作室冷开 7,088 ms、暖开 1,731 ms |
+| P0 性能 | 默认 Logo 不内联 base64、改走 `/nav/logo.png` 静态长缓存路由（128px PNG），且默认路径由页内脚本按访问路径推导（兼容子路径与反代）；`/nav` 弱 ETag + 304 + 安全响应头；避免大 base64 内联与重复渲染 | `NavPageRouterTest` 4 项；curl 实测响应头（`ETag`、`Cache-Control: no-cache`、`X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer`）；实测 `/nav` 115,699 B（gzip 26,910 B，页面 0 个内联 base64 图片）；`If-None-Match` 命中 304 零字节；`/nav/logo.png` 11,498 B（`public, max-age=31536000, immutable`）；限速 2Mbps/120ms 下工作室冷开 7,088 ms、暖开 1,731 ms |
 | P1 性能 | `NavSiteContentService` 15 秒 TTL 缓存 + 保存配置后 `onSaved` 立即失效；前端图片压缩（Logo ≤256、图标 ≤64，WebP 优先、PNG 回退） | `NavSiteContentTest` 新增 3 项缓存/失效用例；`ui/tests/file.test.ts` 3 项 |
 | 包名/组改名 | Java 包名、模型组、Console API 组统一改为 `cn.in12.nav` / `cn.in12` / `console.api.cn.in12`；GitHub 账号与仓库链接改为 `in12s`；`plugin.yaml`、`role-template.yaml`、测试、脚本、README 全部同步 | `NavPluginTest`、`RoleTemplateTest`、`NavAiEndpointTest` 断言新组；全仓 grep 测试代码无旧包名残留（README 仅保留升级兼容说明） |
 | 上架审核整改 | 删除 `GET /session`、`GET /export` 及对应角色资源（角色模板 6 条）；`plugin.yaml` description 精简；注释中的第三方产品名去除（7 处，仅注释/测试注释，无行为变化）；README 重写（删发布验收记录、精简、补隐私六要素/升级兼容/超时重试/许可来源）；jar 内加 `META-INF/THIRD-PARTY-NOTICES.txt` | `RoleTemplateTest` 资源集合断言、`NavConsoleEndpointTest.removedRoutesAreNotMapped`；新脚本 `verify-routes.mjs` 实测 `/session`、`/export` 404、`state/html/site-groups/ai/ai-models` 200；`verify-perms.mjs` 14/14（`navtester` 越权动词 403、扩展接口 403、非法配置 400、旧 rev 409；`navnobody` 403；匿名 `opaqueredirect`） |
 | Halo 2.28 适配 | 构建基线升级到 Halo 2.28：`run.halo.tools.platform:plugin:2.28.0`、`halo { version = '2.28' }`、`@halo-dev/*` 前端依赖 2.28.0；`plugin.yaml` 的 `requires` 仍为 `>=2.27.0`（2.27 / 2.28 双版本均实测）；`META-INF/THIRD-PARTY-NOTICES.txt` 同步为 Halo API 2.28.0；修复 Halo 2.28 的 VButton xs 尺寸变宽（token 驱动）导致 360px 窄屏「更多设置」头部「恢复默认」与取色组换行的问题（`console.css` ≤400px：`.nav-adv-head` gap `6px 3px`、`.nav-adv-head .btn-xs` 左右内边距 6px、`.nav-adv-quick` gap 6px、`.nav-adv-quickfield` gap 2px） | 2.28.0 与 2.27.4 上均跑通：Java 16 类 / 156 项、UI 7 文件 / 68 项；`v34-e2e` 105/105（2.28 与 2.27 各一次）、`v30` 50/50、`v28` 50/50、`v26` 45/45、`verify-routes` 9/9、`verify-perms` 14/14；360px「更多设置」头部 `headH=28` 单行（`oneRow=true`）；`/nav` 200 / gzip 26,910 B / ETag `W/"046c1eff806f571409216954f9a17a55"` / `If-None-Match` 304 零字节、`/nav/logo.png` 200 / 11,498 B / `public, max-age=31536000, immutable`，两版本一致 |
 | 实测 | 在 Halo 2.27.4 与 2.28.0 双版本分别实测，结果一致：Java 16 类 / 156 项 0 失败；UI 7 文件 / 68 项 0 失败；`v34-e2e.mjs` 105/105 PASS（含 4 只读接口权限矩阵 `navtester` 200 / `navnobody` 403、匿名 `opaqueredirect`、AI 生成与取消、模型选择、响应式 1440/1024/768/390、收尾重置预置态）；`v30` 50/50、`v28` 50/50、`v26` 45/45 回归通过；`verify-routes.mjs` 9/9 PASS；`verify-perms.mjs` 14/14 PASS | 2.28.0 日志：`r38/v34-e2e-228-final.log`、`r38/v30-e2e-228-final.log`、`r38/v28-e2e-228-final.log`、`r38/v26-e2e-228-final.log`、`r38/verify-perms-228-final2.out`；2.27.4 日志：`r38/v34-e2e-227-final2.log`、`r38/v30-e2e-227-final.log`、`r38/v28-e2e-227-final.log`、`r38/v26-e2e-227-final.log`、`r38/verify-perms-227-final.out`；`verify-routes.mjs` 两版本均 `SUMMARY OK` |
-| 制品 | `plugin-nav-1.0.0.jar` **748074 字节** / sha256 `15ce097509434fcdbf002f4cd14c1e6d60ccd408d33aebc4a09e75824bb67ec6`（`build/libs`、`deploy/store-assets`、Halo 2.27 / 2.28 测试目录四处一致） | `sha256sum` 四处一致 |
+| 制品（该轮，已被 §7.2 的 748330 字节取代） | `plugin-nav-1.0.0.jar` 748074 字节 / sha256 `15ce097509434fcdbf002f4cd14c1e6d60ccd408d33aebc4a09e75824bb67ec6`（`build/libs`、`deploy/store-assets`、Halo 2.27 / 2.28 测试目录四处一致） | `sha256sum` 四处一致 |
 
 ### 7.1 旧数据兼容说明
 
 Halo 自定义模型按 GVK 存储，旧版（历史 v1.3.0 及以前）的旧组 `NavConfig/default` 在 v1.0.0 不再被读取，也**不会自动迁移**：升级后首次访问 `/nav` 或后台会新建预置的 `cn.in12/v1alpha1 NavConfig/default`。处理方式见 README「升级与数据兼容（旧组 → v1.0.0）」与「卸载与数据清理」。该行为已在 README 与上架资料中明确披露；如需要自动迁移，需在后续版本增加旧 GVK 的读取类做一次性转换。
+
+### 7.2 前台默认 Logo 在子路径 / 反向代理下不显示的修复（2026-12-31，第四十一轮）
+
+- **现象**：站点部署在子路径（如 `https://liix.cn/nav`）并通过反向代理暴露为独立域名（如 `https://nav.liix.cn/` → 上游 `liix.cn/nav`）时，前台导航页 Logo 不显示。实测 `nav.liix.cn/` 页面 HTML 中 `<img id="brandLogo" src="/nav/logo.png">`、`<link rel="icon" href="/nav/logo.png">` 会被浏览器解析为 `https://nav.liix.cn/nav/logo.png` → 404（`naturalWidth=0`）；而 `liix.cn/nav` 下该路径恰好等于 `liix.cn/nav/logo.png` → 200 正常。根本原因是页面把默认 Logo 写死为根绝对路径 `/nav/logo.png`，未考虑子路径/反代部署。
+- **修复**：默认 Logo 不写死根路径。`NavRender` 未自定义 Logo 时 `__NAV_LOGO_ATTR__` 输出空（不写 `src`）、favicon 输出占位 `data:,`；`nav.html` 在 `<head>` 定义 `navDefaultLogo()`：`location.pathname` 去掉尾部斜杠（若末段像 `index.html` 再取所在目录）后拼 `/logo.png`，`<img>` 紧随其后同步 `src`，`makeDefaultLogo()`（后台实时预览品牌同步）也改用它；后台配置页 `DEFAULT_LOGO_URL` 改按 Console 上下文路径推导（`CONTEXT_PATH + '/nav/logo.png'`）。自定义 Logo（https / data URI）仍原样输出到 `src` 与 favicon。
+- **验证**：`NavRenderTest` / `NavPageRouterTest` 断言更新（默认不写死 `/nav/logo.png`、自定义 Logo 输出到 `src` 与 favicon）；`r39/probe-logo-fix.mjs` 9/9 PASS（`/nav` 与 `/nav/` 的 `natural=128x128`、本地子路径反代 `http://127.0.0.1:18091/` 下解析为 `/logo.png` 且 `natural=128x128`、后台配置页 Logo 预览、设计工作室 iframe 预览 Logo 加载、自定义 https/data URI Logo 原样输出、恢复默认后正常）；Halo 2.28.0 上 `v34-e2e` 105/105、`verify-routes` 9/9、`verify-perms` 14/14；Java 156/156、UI 68/68。修复后 `/nav` 115,984 B（gzip 27,082 B）、ETag `W/"cfe008d6601c7eced5c6ef352602b18b"`，`/nav/logo.png` 200 / 11,498 B / `public, max-age=31536000, immutable`。
+- **制品**：`plugin-nav-1.0.0.jar` **748330 字节** / sha256 `3f4c9ddba1fe06352e261c9e12f6aafd83244e7c5a469b82da432bb13d71a0db`（`build/libs`、`deploy/store-assets`、Halo 2.27 / 2.28 测试目录四处一致）。
+- **说明**：线上（`liix.cn/nav` 与 `nav.liix.cn/`）需重新上传本版 JAR 并在 Halo Console 重启/启用插件后生效；上传后应实测两入口 Logo 的 `naturalWidth=128`。

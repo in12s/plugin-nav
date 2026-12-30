@@ -30,7 +30,7 @@ public class NavRender {
 
     public static final String CONSOLE_API_BASE = "/apis/" + NavConsoleEndpoint.GROUP + "/" + NavConsoleEndpoint.VERSION;
     public static final String PUBLIC_PATH = "/nav";
-    /** 内置 Logo 的可访问路径（由插件路由提供，避免依赖站点根路径的 /logo.png）。 */
+    /** 内置 Logo 的插件路由路径（相对站点上下文；页面内默认 Logo 由脚本按当前访问路径推导）。 */
     public static final String LOGO_PATH = "/nav/logo.png";
     /** 可选的第三方 favicon 服务地址，仅在 settings.faviconEnabled / engineFaviconEnabled 开启时使用。 */
     static final String FAVICON_SERVICE = "https://favicon.im/";
@@ -46,7 +46,7 @@ public class NavRender {
     private static final String TEMPLATE_NAV = readText("web/nav.html");
     /** 页面默认 Logo（128×128，约 11KB，远小于 512×512 原图，避免每次渲染都内联大段 base64）。 */
     private static final byte[] LOGO_PNG = readBytes("logo-128.png");
-    /** 未自定义 Logo 时页面直接引用静态路由，而不是把 base64 内联进 HTML。 */
+    /** 未自定义 Logo 时页面不写死路径，由页内脚本按当前访问路径拼出同目录的 logo.png。 */
     static final String DEFAULT_LOGO = LOGO_PATH;
 
     private static final ObjectMapper JSON = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
@@ -98,7 +98,8 @@ public class NavRender {
         vars.put("__NAV_DESIGN_DATA__", designDataJson(settings, normTheme));
         String brandHref = footerFirstUrl(settings.getFooter());
         vars.put("__NAV_BRAND_HREF__", brandHref.isEmpty() ? "" : " href=\"" + escAttr(brandHref) + "\"");
-        vars.put("__NAV_LOGO__", escAttr(resolvedLogo(settings)));
+        vars.put("__NAV_LOGO_ATTR__", logoAttr(settings));
+        vars.put("__NAV_FAVICON__", faviconHref(settings));
         vars.put("__NAV_CLOCK_HIDDEN__", settings.isShowClock() ? "" : " hidden");
         vars.put("__NAV_FIRST_ENGINE_LABEL__", esc(engines.get(0).label));
         vars.put("__NAV_ENGINE_OPTIONS__", engineOptionsHtml(engines));
@@ -639,10 +640,19 @@ public class NavRender {
     // Logo 与基础工具
     // ------------------------------------------------------------------
 
-    /** 页面使用的 Logo：后台可自定义图片，未设置时引用内置 Logo 路由（静态资源可被浏览器长缓存）。 */
-    public static String resolvedLogo(NavConfig.Settings s) {
+    /**
+     * 页面 Logo 的初始属性：后台自定义了图片就直接输出 src；未设置时不写 src，
+     * 由页内脚本按当前访问路径推导（子路径部署与反向代理域名下都能指向同目录的 logo.png）。
+     */
+    public static String logoAttr(NavConfig.Settings s) {
         String logo = NavValidator.trim(s.getLogo());
-        return logo.isEmpty() ? DEFAULT_LOGO : logo;
+        return logo.isEmpty() ? "" : " src=\"" + escAttr(logo) + "\"";
+    }
+
+    /** 页面图标初始 href：自定义了 Logo 就直接使用；未设置时先占位，随后由脚本同步为页面 Logo。 */
+    public static String faviconHref(NavConfig.Settings s) {
+        String logo = NavValidator.trim(s.getLogo());
+        return logo.isEmpty() ? "data:," : escAttr(logo);
     }
 
     /** 内置 Logo（128×128 PNG）的 data URI，供需要内嵌 Logo 的场景使用。 */

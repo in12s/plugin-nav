@@ -77,7 +77,8 @@ class NavPageRouterTest {
         String etag = first.getResponseHeaders().getFirst("ETag");
         assertNotNull(etag);
         String html = new String(first.getResponseBody(), java.nio.charset.StandardCharsets.UTF_8);
-        assertTrue(html.contains("/nav/logo.png"));
+        assertTrue(html.contains("id=\"brandLogo\""), "导航页应输出 Logo 节点");
+        assertFalse(html.contains("id=\"brandLogo\" src=\"/nav/logo.png\""), "默认 Logo 不应写死根绝对路径");
 
         web.get().uri(NavRender.PUBLIC_PATH).header("If-None-Match", etag)
             .exchange()

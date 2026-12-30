@@ -90,8 +90,10 @@ class NavRenderTest {
         assertTrue(html.contains("href=\"https://github.com\""));
         assertTrue(html.contains("data-search=\"github g\""));
         assertTrue(html.contains("<a href=\"https://example.com\">example.com</a>"));
-        // 未自定义 Logo 时直接引用可长缓存的静态路由，不再把图片内联进 HTML
-        assertTrue(html.contains("id=\"brandLogo\" src=\"/nav/logo.png\""));
+        // 默认 Logo 不写死根绝对路径：由页内脚本按当前访问路径推导，兼容子路径部署与反向代理域名
+        assertFalse(html.contains("src=\"/nav/logo.png\""), "默认 Logo 不应写死根绝对路径");
+        assertTrue(html.contains("id=\"brandLogo\""), "应输出 Logo 图片节点");
+        assertTrue(html.contains("navDefaultLogo"), "页面应内置按访问路径推导默认 Logo 的脚本");
         assertFalse(html.contains("data:image/png;base64,"), "默认页面不应内联 base64 Logo");
         assertTrue(html.contains("<div class=\"clock\" id=\"clock\">"), "默认显示时钟");
     }
@@ -380,13 +382,18 @@ class NavRenderTest {
     }
 
     @Test
-    void defaultLogoUsesStaticRouteAndCustomLogoIsKept() {
+    void defaultLogoIsDerivedFromPagePathAndCustomLogoIsKept() {
         NavConfig.Spec spec = NavValidator.defaultSpec();
-        assertEquals("/nav/logo.png", NavRender.resolvedLogo(spec.getSettings()));
+        assertEquals("", NavRender.logoAttr(spec.getSettings()), "默认 Logo 不写死 src，由页内脚本按访问路径推导");
+        assertEquals("data:,", NavRender.faviconHref(spec.getSettings()), "默认图标先占位，随后由脚本同步");
         assertTrue(NavRender.builtinLogoPng().length < 30_000, "内置页面 Logo 应保持轻量");
 
         spec.getSettings().setLogo("https://example.com/my-logo.png");
-        assertEquals("https://example.com/my-logo.png", NavRender.resolvedLogo(spec.getSettings()));
+        assertEquals(" src=\"https://example.com/my-logo.png\"", NavRender.logoAttr(spec.getSettings()));
+        assertEquals("https://example.com/my-logo.png", NavRender.faviconHref(spec.getSettings()));
+        String html = render.renderPage(spec);
+        assertTrue(html.contains("id=\"brandLogo\" src=\"https://example.com/my-logo.png\""));
+        assertTrue(html.contains("id=\"favicon\" href=\"https://example.com/my-logo.png\""));
         assertTrue(NavRender.defaultLogoData().startsWith("data:image/png;base64,"));
     }
 }

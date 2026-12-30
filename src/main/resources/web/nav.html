@@ -4,7 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<link rel="icon" id="favicon" href="/nav/logo.png">
+<script>function navDefaultLogo(){var p=location.pathname.replace(/\/+$/,'');if(/\/[^\/]*\.[^\/]*$/.test(p))p=p.replace(/\/[^\/]*$/,'');return p+'/logo.png';}</script>
+<link rel="icon" id="favicon" href="__NAV_FAVICON__">
 <title>__NAV_TITLE__</title>
 <style>
   __NAV_THEME_CSS__
@@ -1024,7 +1025,8 @@ __NAV_CUSTOM_STYLE__
 <header>
   <div class="topbar">
     <a class="brand" id="brandLink"__NAV_BRAND_HREF__>
-      <img class="brand-logo" id="brandLogo" src="__NAV_LOGO__" alt="">
+      <img class="brand-logo" id="brandLogo"__NAV_LOGO_ATTR__ alt="">
+      <script>if(!document.getElementById('brandLogo').getAttribute('src'))document.getElementById('brandLogo').src=navDefaultLogo();</script>
       <span class="brand-name" id="brandName">__NAV_TITLE__</span>
     </a>
     <div class="actions">
@@ -1398,7 +1400,7 @@ function applyThemeState(){
 
 /* 后台预览：同步网站 Logo、标题与页脚 */
 function makeDefaultLogo(){
-  return '/nav/logo.png';
+  return navDefaultLogo();
 }
 
 /* 页脚：把网址与域名渲染成可点击链接，与服务端 footerHTML 的行为保持一致 */
