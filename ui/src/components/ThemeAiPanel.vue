@@ -403,6 +403,18 @@ function undoAiApply() {
           </div>
 
           <div class="nav-theme-ai-compose">
+            <div class="nav-ai-opts">
+              <div class="nav-ai-opts-model">
+                <AiModelSelect
+                  :models="themeAiState.models"
+                  :default-model="themeAiState.defaultModel"
+                  :model-value="themeAiState.selectedModel"
+                  :disabled="themeAiState.generating"
+                  :choosable="aiStatus?.canChooseModel !== false"
+                  @update:model-value="onModelChange"
+                />
+              </div>
+            </div>
             <div class="nav-ai-composer" :class="{ 'is-invalid': aiPromptOver }">
               <div class="nav-ai-composerhead">
                 <span class="nav-ai-composerlabel">描述你想要的样式</span>
@@ -421,16 +433,8 @@ function undoAiApply() {
                 @input="onAiPromptInput"
                 @keydown="onAiPromptKeydown"
               ></textarea>
-              <div class="nav-ai-composerbar nav-ai-composerbar--model">
+              <div class="nav-ai-composerbar">
                 <span class="nav-ai-composerhint">AI 仅调整样式参数</span>
-                <AiModelSelect
-                  :models="themeAiState.models"
-                  :default-model="themeAiState.defaultModel"
-                  :model-value="themeAiState.selectedModel"
-                  :disabled="themeAiState.generating"
-                  :choosable="aiStatus?.canChooseModel !== false"
-                  @update:model-value="onModelChange"
-                />
                 <div class="nav-ai-actions">
                   <button
                     v-if="themeAiState.generating"

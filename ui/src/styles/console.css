@@ -4030,8 +4030,11 @@
   gap: 2px 6px;
 }
 
-.nav-site-ai-opts {
+/* 选项栏（站点设计 / 页面设计共用）：数量输入与模型选择按行排列，空间不足时换行 */
+.nav-site-ai-opts,
+.nav-ai-opts {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -4085,27 +4088,16 @@
   cursor: not-allowed;
 }
 
-/* 站点设计：模型选择与两个数量输入同排，空间不足时换行占满 */
-.nav-site-ai-opts {
-  flex-wrap: wrap;
-}
-
-.nav-site-ai-model {
+/* 站点设计 / 页面设计：模型选择独占一行，前缀「生成模型」+ 下拉右对齐 */
+.nav-site-ai-model,
+.nav-ai-opts-model {
+  display: flex;
   flex: 1 1 100%;
+  justify-content: flex-end;
   min-width: 0;
 }
 
 /* ============ AI 模型选择下拉（页面设计 / 站点设计共用） ============ */
-
-/* 页面设计：辅助提示独占一行、模型选择与发送按钮排在下一行，窄侧栏下不挤压也不截断模型名 */
-.nav-theme-ai .nav-ai-composerbar--model {
-  flex-wrap: wrap;
-  row-gap: 8px;
-}
-
-.nav-theme-ai .nav-ai-composerbar--model .nav-ai-composerhint {
-  flex: 1 1 100%;
-}
 
 .nav-theme-ai .nav-ai-modelpick {
   position: relative;
@@ -4114,20 +4106,6 @@
   gap: 6px;
   min-width: 0;
   max-width: 100%;
-  margin-left: auto;
-}
-
-/* 页面设计条：模型选择独占一行，仅保留前缀图标、把宽度让给模型名（完整显示不截断），发送按钮在下一行右对齐 */
-.nav-theme-ai .nav-ai-composerbar--model .nav-ai-modelpick {
-  flex: 1 1 100%;
-  margin-left: 0;
-}
-
-.nav-theme-ai .nav-ai-composerbar--model .nav-ai-modellabel > span {
-  display: none;
-}
-
-.nav-theme-ai .nav-ai-composerbar--model .nav-ai-actions {
   margin-left: auto;
 }
 
@@ -4287,11 +4265,6 @@
 
   .nav-theme-ai .nav-ai-composerbar .nav-ai-composerhint {
     flex: 1 1 100%;
-  }
-
-  .nav-theme-ai .nav-ai-modelpick {
-    order: 2;
-    margin-left: 0;
   }
 
   .nav-theme-ai .nav-ai-composerbar .nav-ai-actions {

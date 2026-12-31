@@ -703,15 +703,16 @@ const usageText = computed(() => {
                   @change="onItemsInput"
                 />
               </label>
-              <AiModelSelect
-                class="nav-site-ai-model"
-                :models="aiState.models"
-                :default-model="aiState.defaultModel"
-                :model-value="aiState.selectedModel"
-                :disabled="aiState.generating"
-                :choosable="status?.canChooseModel !== false"
-                @update:model-value="onModelChange"
-              />
+              <div class="nav-site-ai-model">
+                <AiModelSelect
+                  :models="aiState.models"
+                  :default-model="aiState.defaultModel"
+                  :model-value="aiState.selectedModel"
+                  :disabled="aiState.generating"
+                  :choosable="status?.canChooseModel !== false"
+                  @update:model-value="onModelChange"
+                />
+              </div>
             </div>
             <div class="nav-ai-composer" :class="{ 'is-invalid': promptOver }">
               <div class="nav-ai-composerhead">
