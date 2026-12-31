@@ -238,3 +238,13 @@ v1.0.0 默认预置 **8 个分类 / 95 个站点**（`extensions/nav-config.yaml
 - **截图同步**：重拍 `71-desktop1440-ai-model-menu.png`、`72-desktop1440-ai-site-model.png`、`52`/`53`/`54`/`55` 欢迎态共 6 张（真实 Halo 2.28.0 界面，1440×1000 / 390×844），`docs/screenshots` 与 `deploy/store-assets` 同步；README 对应缓存参数更新为 `?v=20261237`。
 - **审核复核**：对照 Halo 应用市场审核指南（`review-guidelines-v2026.09.07`）逐条核对，结论见本轮汇报。
 
+### 7.4 截图精简与核心截图重拍 + 审核建议落实（2026-12-31，第四十五轮）
+
+- **目标**：GitHub 仓库截图从 78 张精简为 21 张核心截图；全部保留/新增截图均为最新版 **748321 字节 JAR** 在真实 Halo 2.28.0 上重拍（预置 8 分类 95 站点，`faviconEnabled=false`、`engineFaviconEnabled=false` → 只显示首字徽标，**截图不含任何第三方网站图标**）；README 只展示必要截图；上一轮审核复核的建议逐条落实。
+- **删除 54 张**（`docs/screenshots` 与 `deploy/store-assets` 同步）：`05/09/15` 已取消旧界面，`21-front-favicon-full.png`（含第三方站点图标），旧版 AI 面板 `28`、重复/细节图 `10/13/14/16/17/18/19/20/22/23/24/26`、响应式细节图 `30–51`、`55/58/59/62/63/65/67–70/73–78`。
+- **保留并重拍 18 张**（今天 2026-12-31 拍摄，1440×900 / 1440×1000 / 390×844）：`01-front-nav`、`02-front-site-content`、`03-console-admin`、`04-admin-config`、`08-design-list`（含 1 个已保存设计「液态玻璃」）、`12-palette`、`25-front-laser-neon`、`27-ai-tech-result`、`29-ai-site-result`、`31-mobile-sites`、`52-desktop1440-ai-topic-welcome`、`54-desktop1440-ai-site-welcome`、`56-desktop1440-config`、`57-desktop1440-effect-only`、`60-mobile390-config`、`61-front-liquid-glass`、`64-desktop1440-config-site-nav`、`66-desktop1440-config-site-nav-items`（编辑态「最新文章」条目面板）。另保留第四十四轮重拍的 `53-mobile390-ai-topic-welcome`、`71-desktop1440-ai-model-menu`、`72-desktop1440-ai-site-model` 共 3 张（同为当前版本界面）。
+- **真实 AI 结果**：`29-ai-site-result.png` 为「站点设计」真实调用 DeepSeek（经 AI Foundation）生成「2 个分类 · 16 个站点 丢弃 0 · 去重 0」；`27-ai-tech-result.png` 为「页面设计」真实生成「已生成 17 项样式改动 已应用到草稿」（深蓝黑 + 亮青、网格纹理、激光扫过、霓虹描边）；截图前轮询等待 Halo 通知消失，页面无 toast 残留。
+- **验证**：拍摄脚本 `r45/shots.mjs`、`shots2.mjs`、`shots3.mjs` 全部 `EXCEPTIONS []`；逐张目视确认仅首字徽标、无第三方图标、无旧版界面；README 截图节 21 条引用与 `docs/screenshots` 21 个文件一一对应（无缺失、无未引用）；`docs/screenshots` 与 `deploy/store-assets` 21 张文件 sha256 两两一致；README 仍为 CRLF、MANUAL-TEST 为 LF。
+- **审核建议落实**：① 4.2.1 独立开发 / 非 Fork 声明（README「实现取舍」新增一条：非 GitHub Fork、无上游应用与派生基线、`eunsio`/`neon`/`Neon`/`in12s` 为同一开发者账号更名；上架资料同步）；② pinyin4j 2.5.1 说明（Maven Central 最新发布版、纯本地离线转换不联网、OSV 无已知漏洞）；③ 预制模板 CSS / JS 说明加强（仅 DOM 操作、无网络/存储/`eval`/动态加载，仅正式导航页生效、后台预览不执行 JS、AI 不读取不改写）；④ 旧截图 27/28/29 已按当前界面重拍或删除；⑤ 其余建议（应用市场资料自查、声明准备）已更新到 `deploy/store-assets/SUBMIT.md`。
+
+
