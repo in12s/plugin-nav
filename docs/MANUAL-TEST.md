@@ -3,7 +3,7 @@
 > 本文件记录在真实 Halo 2.28.0 上的功能、权限、安全与性能实测结论，供应用市场审核复核。历史轮次的逐条记录不再保留，需要时见仓库 git 提交历史。
 >
 > 测试环境：Halo 2.28.0（H2，Windows 本地，deployment 模式），Halo 测试服务 `http://localhost:18090`。
-> 当前制品：`build/libs/plugin-nav-1.0.0.jar`（**748321 字节**，sha256 `735f2961a957e776b06e75ea0c93d1815fb1be024d0274863bb72b87faa56e1f`，已同步 `deploy/store-assets/plugin-nav-1.0.0.jar`）。
+> 当前制品：`build/libs/plugin-nav-1.0.0.jar`（**747879 字节**，sha256 `4015de30951c4348dd9be11233af5143ee469a6e6885f4ccb8e29997d9b2f24c`，已同步 `deploy/store-assets/plugin-nav-1.0.0.jar`；2026-12-31 第四十七轮仅精简 `plugin.yaml` 简介并重建，见 §7.6）。
 > 测试账号：`admin`（超级管理员）、`navtester`（普通用户，仅分配角色模板 `plugin-nav-role-manage`）、`navnobody`（普通用户，仅默认 `guest`，未分配本插件角色）。
 
 ## 1. 自动化单元测试
@@ -227,20 +227,20 @@ v1.0.0 默认预置 **8 个分类 / 95 个站点**（`extensions/nav-config.yaml
 - **现象**：站点部署在子路径（如 `https://liix.cn/nav`）并通过反向代理暴露为独立域名（如 `https://nav.liix.cn/` → 上游 `liix.cn/nav`）时，前台导航页 Logo 不显示。实测 `nav.liix.cn/` 页面 HTML 中 `<img id="brandLogo" src="/nav/logo.png">`、`<link rel="icon" href="/nav/logo.png">` 会被浏览器解析为 `https://nav.liix.cn/nav/logo.png` → 404（`naturalWidth=0`）；而 `liix.cn/nav` 下该路径恰好等于 `liix.cn/nav/logo.png` → 200 正常。根本原因是页面把默认 Logo 写死为根绝对路径 `/nav/logo.png`，未考虑子路径/反代部署。
 - **修复**：默认 Logo 不写死根路径。`NavRender` 未自定义 Logo 时 `__NAV_LOGO_ATTR__` 输出空（不写 `src`）、favicon 输出占位 `data:,`；`nav.html` 在 `<head>` 定义 `navDefaultLogo()`：`location.pathname` 去掉尾部斜杠（若末段像 `index.html` 再取所在目录）后拼 `/logo.png`，`<img>` 紧随其后同步 `src`，`makeDefaultLogo()`（后台实时预览品牌同步）也改用它；后台配置页 `DEFAULT_LOGO_URL` 改按 Console 上下文路径推导（`CONTEXT_PATH + '/nav/logo.png'`）。自定义 Logo（https / data URI）仍原样输出到 `src` 与 favicon。
 - **验证**：`NavRenderTest` / `NavPageRouterTest` 断言更新（默认不写死 `/nav/logo.png`、自定义 Logo 输出到 `src` 与 favicon）；`r39/probe-logo-fix.mjs` 9/9 PASS（`/nav` 与 `/nav/` 的 `natural=128x128`、本地子路径反代 `http://127.0.0.1:18091/` 下解析为 `/logo.png` 且 `natural=128x128`、后台配置页 Logo 预览、设计工作室 iframe 预览 Logo 加载、自定义 https/data URI Logo 原样输出、恢复默认后正常）；Halo 2.28.0 上 `v34-e2e` 105/105、`verify-routes` 9/9、`verify-perms` 14/14；Java 156/156、UI 68/68。修复后 `/nav` 115,984 B（gzip 27,082 B）、ETag `W/"cfe008d6601c7eced5c6ef352602b18b"`，`/nav/logo.png` 200 / 11,498 B / `public, max-age=31536000, immutable`。
-- **制品**：`plugin-nav-1.0.0.jar` **748321 字节** / sha256 `735f2961a957e776b06e75ea0c93d1815fb1be024d0274863bb72b87faa56e1f`（`build/libs`、`deploy/store-assets`、Halo 2.28 测试目录一致）。
+- **制品（该轮，已被 §7.6 重建取代）**：`plugin-nav-1.0.0.jar` 748321 字节 / sha256 `735f2961a957e776b06e75ea0c93d1815fb1be024d0274863bb72b87faa56e1f`（`build/libs`、`deploy/store-assets`、Halo 2.28 测试目录一致）。
 - **说明**：线上（`liix.cn/nav` 与 `nav.liix.cn/`）需重新上传本版 JAR 并在 Halo Console 重启/启用插件后生效；上传后应实测两入口 Logo 的 `naturalWidth=128`。
 
 ### 7.3 页面设计与站点设计的模型选择位置统一 + 应用市场审核复核（2026-12-31，第四十四轮）
 
 - **改动**：`ui/src/components/ThemeAiPanel.vue` 的「页面设计」AI 模型选择从 composer 内底部的 `nav-ai-composerbar--model`（独占行、隐藏「生成模型」文字、发送按钮换行）改为与「站点设计」相同的独立选项栏行：composer 上方 `.nav-ai-opts` 内包 `<div class="nav-ai-opts-model"><AiModelSelect/></div>`；`SiteAiPanel.vue` 保持 `.nav-site-ai-opts`（分类数量 / 每分类站点一行 + `.nav-site-ai-model` 模型行）；`console.css` 合并 `.nav-site-ai-opts, .nav-ai-opts`（`display:flex; flex-wrap:wrap; align-items:center; gap:8px`）与 `.nav-site-ai-model, .nav-ai-opts-model`（`display:flex; flex:1 1 100%; justify-content:flex-end; min-width:0`），删除旧 `--model` 修饰规则与移动端 `order` 规则，模型行内 `.nav-ai-modelpick` `margin-left:auto` 贴齐选项栏右缘。
 - **验证**：`r44/probe-layout.mjs` **12/12 PASS**（1440 / 1024 / 768 / 390 四视口 × 页面设计 / 站点设计：模型行位于 composer 上方、与选项栏右缘对齐、前缀「生成模型」可见、模型名完整不截断、无横向溢出；1440 下两分区模型位 `top=751,left=337,right=645,w=308` 完全一致；模型下拉可展开且浮层在视口内；无未捕获异常与控制台错误）。UI 68/68、Java 156/156、`gradle build --offline` exit 0。
-- **制品**：`plugin-nav-1.0.0.jar` **748321 字节** / sha256 `735f2961a957e776b06e75ea0c93d1815fb1be024d0274863bb72b87faa56e1f`（`build/libs`、`deploy/store-assets`、Halo 2.28 测试目录一致；仅 UI 的 CSS/JS 变化，Java 字节码不变）。
+- **制品（该轮，已被 §7.6 重建取代）**：`plugin-nav-1.0.0.jar` 748321 字节 / sha256 `735f2961a957e776b06e75ea0c93d1815fb1be024d0274863bb72b87faa56e1f`（`build/libs`、`deploy/store-assets`、Halo 2.28 测试目录一致；仅 UI 的 CSS/JS 变化，Java 字节码不变）。
 - **截图同步**：重拍 `71-desktop1440-ai-model-menu.png`、`72-desktop1440-ai-site-model.png`、`52`/`53`/`54`/`55` 欢迎态共 6 张（真实 Halo 2.28.0 界面，1440×1000 / 390×844），`docs/screenshots` 与 `deploy/store-assets` 同步；README 对应缓存参数更新为 `?v=20261237`。
 - **审核复核**：对照 Halo 应用市场审核指南（`review-guidelines-v2026.09.07`）逐条核对，结论见本轮汇报。
 
 ### 7.4 截图精简与核心截图重拍 + 审核建议落实（2026-12-31，第四十五轮）
 
-- **目标**：GitHub 仓库截图从 78 张精简为 21 张核心截图（**随后在第四十六轮再精简为 10 张并重排序号，见 §7.5**）；全部保留/新增截图均为最新版 **748321 字节 JAR** 在真实 Halo 2.28.0 上重拍（预置 8 分类 95 站点，`faviconEnabled=false`、`engineFaviconEnabled=false` → 只显示首字徽标，**截图不含任何第三方网站图标**）；README 只展示必要截图；上一轮审核复核的建议逐条落实。
+- **目标**：GitHub 仓库截图从 78 张精简为 21 张核心截图（**随后在第四十六轮再精简为 10 张并重排序号，见 §7.5**）；全部保留/新增截图均为最新版 **748321 字节 JAR**（当时制品；第四十七轮重建为 747879 字节，界面不变，见 §7.6）在真实 Halo 2.28.0 上重拍（预置 8 分类 95 站点，`faviconEnabled=false`、`engineFaviconEnabled=false` → 只显示首字徽标，**截图不含任何第三方网站图标**）；README 只展示必要截图；上一轮审核复核的建议逐条落实。
 - **删除 54 张**（`docs/screenshots` 与 `deploy/store-assets` 同步）：`05/09/15` 已取消旧界面，`21-front-favicon-full.png`（含第三方站点图标），旧版 AI 面板 `28`、重复/细节图 `10/13/14/16/17/18/19/20/22/23/24/26`、响应式细节图 `30–51`、`55/58/59/62/63/65/67–70/73–78`。
 - **保留并重拍 18 张**（今天 2026-12-31 拍摄，1440×900 / 1440×1000 / 390×844）：`01-front-nav`、`02-front-site-content`、`03-console-admin`、`04-admin-config`、`08-design-list`（含 1 个已保存设计「液态玻璃」）、`12-palette`、`25-front-laser-neon`、`27-ai-tech-result`、`29-ai-site-result`、`31-mobile-sites`、`52-desktop1440-ai-topic-welcome`、`54-desktop1440-ai-site-welcome`、`56-desktop1440-config`、`57-desktop1440-effect-only`、`60-mobile390-config`、`61-front-liquid-glass`、`64-desktop1440-config-site-nav`、`66-desktop1440-config-site-nav-items`（编辑态「最新文章」条目面板）。另保留第四十四轮重拍的 `53-mobile390-ai-topic-welcome`、`71-desktop1440-ai-model-menu`、`72-desktop1440-ai-site-model` 共 3 张（同为当前版本界面）。
 - **真实 AI 结果**：`29-ai-site-result.png` 为「站点设计」真实调用 DeepSeek（经 AI Foundation）生成「2 个分类 · 16 个站点 丢弃 0 · 去重 0」；`27-ai-tech-result.png` 为「页面设计」真实生成「已生成 17 项样式改动 已应用到草稿」（深蓝黑 + 亮青、网格纹理、激光扫过、霓虹描边）；截图前轮询等待 Halo 通知消失，页面无 toast 残留。
@@ -268,3 +268,13 @@ v1.0.0 默认预置 **8 个分类 / 95 个站点**（`extensions/nav-config.yaml
 - **删除 11 张**：`04-admin-config.png`、`12-palette.png`、`52-desktop1440-ai-topic-welcome.png`、`53-mobile390-ai-topic-welcome.png`、`54-desktop1440-ai-site-welcome.png`、`56-desktop1440-config.png`、`60-mobile390-config.png`、`61-front-liquid-glass.png`、`64-desktop1440-config-site-nav.png`、`71-desktop1440-ai-model-menu.png`、`72-desktop1440-ai-site-model.png`（后台配置页、调色板、AI 欢迎态、模型选择位置、液态玻璃模板、手机配置页等细节图）。
 - **文档同步**：README 截图节重写为 10 张表格（全部直接展示、缓存参数 `?v=20261246`），`docs/` 与「文档与贡献」改为 10 张；`deploy/store-assets/SUBMIT.md` 截图节清单改为新文件名（建议上传 `06`、`07`、`03`、`08`）；本文件 §7.4 的记录保留为历史过程。
 - **验证**：`docs/screenshots` 与 `deploy/store-assets` 各 10 个 PNG、文件名与 sha256 完全一致；README 截图节 10 条引用与 10 个文件一一对应、无缺失无未引用；仓库内无旧文件名（`25-front-laser-neon.png`、`66-`、`29-`、`27-`、`31-`、`56-`、`57-` 等）残留引用（MANUAL-TEST 中的历史记录除外）。
+
+### 7.6 plugin.yaml 简介精简与 JAR 重建（2026-12-31，第四十七轮）
+
+- **目标**：上架资料的「简介（一句话）」与 `plugin.yaml` 的 `description` 原为 292 字长文案（含站点/分类/搜索引擎、站内聚合、预置 8 分类 95 站点、后台入口、页面设计工作室、AI 生成说明等），按应用市场简介应简短的要求精简到 **30 字以内**。
+- **新简介（30 字）**：`Halo 网址导航：站内外双导航，多套页面设计与 AI 生成`（仅改 `plugin-nav/src/main/resources/plugin.yaml` 第 22 行 `description` 字段，LF 保持；其余字段如 `requires: ">=2.28.0"`、可选依赖 `ai-foundation?`、`recommended-apps` 未动；长文案内容仍完整保留在 README 与应用详情）。
+- **重建**：`./gradlew` wrapper 无法离线（尝试下载 `gradle-9.4.0-bin.zip` 超时），改用本机 Gradle 9.4 发行版 + JDK 21 离线构建：`gradle --offline --console=plain build -x test` → `BUILD SUCCESSFUL`（`:ui:check` 68 pass / 0 fail，`:ui:build` 执行；Java 测试被 `-x test` 跳过——本轮无 Java/前端代码变化，仅资源文件）。
+- **制品**：`plugin-nav-1.0.0.jar` **747879 字节** / sha256 `4015de30951c4348dd9be11233af5143ee469a6e6885f4ccb8e29997d9b2f24c`（`build/libs`、`deploy/store-assets` 一致；`unzip -p` 确认 JAR 内 `plugin.yaml` 为新描述）。
+- **差异核对**：新 JAR 与旧 JAR（748321 字节 / `735f2961a957e776b06e75ea0c93d1815fb1be024d0274863bb72b87faa56e1f`）各 194 个条目，无增删；唯一差异为 `plugin.yaml`（未压缩 1389 → 729 字节）。Java 字节码、前端资源、`THIRD-PARTY-NOTICES.txt` 完全一致。
+- **断言核对**：`src/test` 中无对 `description` 的断言，插件测试不受影响；`src/main/resources/plugin.yaml` 为唯一含旧描述的源文件（`build/resources` 为构建产物）。
+- **同步**：`deploy/store-assets/SUBMIT.md` 的「简介（一句话）」「制品」表大小与 sha256、截图说明、提交流程第 2 步与自查清单已更新；GitHub Release `v1.0.0` 资产已替换为新 JAR、正文制品信息与更新说明已同步；tag `v1.0.0` 重打指向新提交。
