@@ -274,7 +274,7 @@ spec:
 | `src/main/resources/logo.png`、`logo-128.png` | 插件 Logo（512px）与前台页面图标/默认 Logo（128px） |
 | `src/test/java/cn/in12/nav` | 16 个测试类 / 156 项（渲染、路由、站内内容、Console API、角色模板、设计、主题、插件与 AI） |
 | `ui/` | Console 原生插件页面（Vue 3 + `@halo-dev/components`）：管理页、设计工作室、配置/站点/设计标签页、AI 面板与工具函数、68 项 Node 单测 |
-| `docs/` | `MANUAL-TEST.md` 人工测试与审查记录、`screenshots/` 核心界面截图（21 张，真实 Halo 2.28.0 界面）、`assets/` 本 README 的徽章与 wordmark |
+| `docs/` | `MANUAL-TEST.md` 人工测试与审查记录、`screenshots/` 核心界面截图（10 张，真实 Halo 2.28.0 界面）、`assets/` 本 README 的徽章与 wordmark |
 
 <details>
 <summary><strong>服务端类清单（src/main/java/cn/in12/nav）</strong></summary>
@@ -334,61 +334,33 @@ cd ui && node --test tests/*.test.ts   # 7 个文件 / 68 项
 
 ## 界面截图
 
-以下截图均为真实 Halo 2.28.0 界面（插件最新版、预置数据、默认关闭「获取站点图标 / 获取搜索引擎图标」两个第三方图标开关，站点只显示首字徽标，不含任何第三方网站图标）。全部截图位于 [`docs/screenshots`](docs/screenshots)（共 21 张）。
+以下 10 张均为真实 Halo 2.28.0 界面（最新版插件、预置 8 分类 95 站点、默认关闭「获取站点图标 / 获取搜索引擎图标」，站点只显示首字徽标，不含任何第三方网站图标），按 01–10 顺序编号，全部位于 [`docs/screenshots`](docs/screenshots)。
 
-**前台 `/nav`**（常规导航 · 站内导航 · 模板与效果）
+**前台 `/nav`**
 
 | 常规导航（预置 8 分类 95 站点） | 站内导航（自动聚合本站文章 / 页面 / 分类 / 标签） |
 | --- | --- |
-| ![前台导航页](docs/screenshots/01-front-nav.png?v=20261238) | ![站内导航](docs/screenshots/02-front-site-content.png?v=20261238) |
-| **激光扫过 + 霓虹描边（深色）** | **液态玻璃模板（浅色）** |
-| ![前台激光扫过与霓虹描边](docs/screenshots/25-front-laser-neon.png?v=20261238) | ![前台液态玻璃](docs/screenshots/61-front-liquid-glass.png?v=20261238) |
+| ![前台常规导航](docs/screenshots/01-front-nav.png?v=20261246) | ![前台站内导航](docs/screenshots/02-front-site-content.png?v=20261246) |
+| **激光扫过 + 霓虹描边（深色效果）** | **后台：站点与分类管理** |
+| ![前台激光扫过与霓虹描边](docs/screenshots/03-front-laser-neon.png?v=20261246) | ![Console 站点管理](docs/screenshots/04-console-admin.png?v=20261246) |
 
-<details>
-<summary><strong>更多截图：访客调色板 / 后台 / 设计工作室 / AI / 移动端</strong></summary>
+**后台：站内内容导航编辑 / 页面设计**
 
-### 前台
+| 站内内容导航编辑态（分组编辑行 + 「最新文章」条目面板） | 页面设计（已保存设计 + 6 套预制模板与空白设计） |
+| --- | --- |
+| ![站内内容导航编辑态](docs/screenshots/05-site-nav-editor.png?v=20261246) | ![页面设计标签页](docs/screenshots/06-design-list.png?v=20261246) |
 
-- 访客调色板（「站点默认」与后台已保存的设计，选择仅存本机）：
-  ![前台调色板](docs/screenshots/12-palette.png?v=20261238)
+**设计工作室与 AI**
 
-### 后台：站点 / 配置 / 页面设计
+| 设计工作室「效果」分区（12 种背景 / 8 种交互 + 三端实时预览） | AI 站点设计结果（分类 + 站点草稿） |
+| --- | --- |
+| ![设计工作室效果分区](docs/screenshots/07-studio-effect.png?v=20261246) | ![AI 站点设计结果](docs/screenshots/08-ai-site-result.png?v=20261246) |
 
-- 站点标签页（菜单「工具 → 网址导航」）：
-  ![Console 后台](docs/screenshots/03-console-admin.png?v=20261238)
-- 配置标签页（基本信息 / 网站 Logo / 搜索引擎 / 站内内容导航；两个第三方图标开关默认关闭）：
-  ![后台配置页](docs/screenshots/04-admin-config.png?v=20261238)
-- 站内内容导航（非编辑态：分组胶囊即开关 / 编辑态与条目面板）：
-  ![站内内容导航](docs/screenshots/64-desktop1440-config-site-nav.png?v=20261238)
-  ![站内内容导航编辑态](docs/screenshots/66-desktop1440-config-site-nav-items.png?v=20261238)
-- 页面设计标签页（已保存设计 + 6 套预制模板与空白设计）：
-  ![页面设计标签页](docs/screenshots/08-design-list.png?v=20261238)
+| AI 页面设计结果（17 项样式改动清单 + 右侧预览） | 移动端 390px（后台站点页） |
+| --- | --- |
+| ![AI 生成样式结果](docs/screenshots/09-ai-theme-result.png?v=20261246) | ![手机端站点页](docs/screenshots/10-mobile-sites.png?v=20261246) |
 
-### 设计工作室
-
-- 效果分区（12 种背景特效 / 8 种交互样式）与右侧三端实时预览：
-  ![设计工作室效果分区](docs/screenshots/57-desktop1440-effect-only.png?v=20261238)
-- 配置分区（动画速度 / 效果强度 / 入场动效 / 启用动效 / 减弱动态效果）：
-  ![设计工作室配置分区](docs/screenshots/56-desktop1440-config.png?v=20261238)
-- AI 分区欢迎态（页面设计「随心成景」/ 站点设计「点题成集」）：
-  ![AI 页面设计欢迎态](docs/screenshots/52-desktop1440-ai-topic-welcome.png?v=20261238)
-  ![AI 站点设计欢迎态](docs/screenshots/54-desktop1440-ai-site-welcome.png?v=20261238)
-- AI 站点设计真实生成结果（分类 + 站点草稿，可勾选后应用）：
-  ![AI 站点设计结果](docs/screenshots/29-ai-site-result.png?v=20261238)
-- AI 页面设计真实生成结果（改动清单与右侧预览）：
-  ![AI 生成样式结果卡](docs/screenshots/27-ai-tech-result.png?v=20261238)
-- AI 模型选择（页面设计与站点设计同一位置、右对齐）：页面设计展开下拉 / 站点设计选中态：
-  ![页面设计 AI 模型下拉](docs/screenshots/71-desktop1440-ai-model-menu.png?v=20261238)
-  ![站点设计 AI 模型选择](docs/screenshots/72-desktop1440-ai-site-model.png?v=20261238)
-
-### 移动端（390px）
-
-- 后台站点页、AI 欢迎态与工作室配置分区：
-  ![手机端站点页](docs/screenshots/31-mobile-sites.png?v=20261238)
-  ![手机 390 页面设计欢迎态](docs/screenshots/53-mobile390-ai-topic-welcome.png?v=20261238)
-  ![手机 390 配置分区](docs/screenshots/60-mobile390-config.png?v=20261238)
-
-</details>
+> 截图说明：`03-front-laser-neon.png` 为前台效果示例（深色科技风）；`08/09` 为 AI Foundation 真实调用模型生成的结果；`10-mobile-sites.png` 为 390×844 窄屏视图。
 
 ## 隐私说明
 
@@ -426,7 +398,7 @@ cd ui && node --test tests/*.test.ts   # 7 个文件 / 68 项
 ## 文档与贡献
 
 - **测试与审查**：[人工测试与审查记录](docs/MANUAL-TEST.md)（权限分配、站内内容聚合、配置校验、生命周期、性能与安全自查，以及真实 Halo 2.28.0 上的浏览器端到端验证）
-- **界面截图**：[docs/screenshots](docs/screenshots)（21 张核心截图，与上文「界面截图」节一致）
+- **界面截图**：[docs/screenshots](docs/screenshots)（10 张核心截图，与上文「界面截图」节一致）
 - **上架资料**：应用市场提交说明（`SUBMIT.md`，随上架素材在本地维护，不随仓库发布）
 - **变更记录**：[Releases](https://github.com/in12s/plugin-nav/releases)
 - **问题反馈**：[GitHub Issues](https://github.com/in12s/plugin-nav/issues)
