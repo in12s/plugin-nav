@@ -66,20 +66,27 @@ class NavAiThemePromptsTest {
     }
 
     @Test
-    void themeJsonAndPromptsStripAdminCustomCode() {
+    void themeJsonAndPromptsOnlyExposeWhitelistedSkin() {
         NavConfig.Theme current = NavValidator.defaultTheme();
-        current.setCustomCss(".secret-css-token{color:red}");
-        current.setCustomJs("window.__secret_js_token__ = 1;");
+        current.setSkin("</script><script>window.__secret_skin_token__ = 1;</script>");
         String json = NavAiThemePrompts.themeJson(current);
-        assertFalse(json.contains("secret-css-token"), "提示词不应包含管理员手写 CSS: " + json);
-        assertFalse(json.contains("secret_js_token"), "提示词不应包含管理员手写 JS: " + json);
+        assertFalse(json.contains("secret_skin_token"), "非法皮肤不应进入提示词: " + json);
+        assertFalse(json.contains("<script>"), "提示词不应包含任何脚本片段: " + json);
+        assertFalse(json.contains("\"skin\""), "非法皮肤清空后不输出 skin 字段");
+        assertFalse(json.contains("customCss"));
+        assertFalse(json.contains("customJs"));
         assertTrue(json.contains("\"radius\":\"md\""), "其余主题字段照常提供给模型");
+
+        NavConfig.Theme withSkin = NavValidator.defaultTheme();
+        withSkin.setSkin("aurora-night");
+        String skinJson = NavAiThemePrompts.themeJson(withSkin);
+        assertTrue(skinJson.contains("\"skin\":\"aurora-night\""), "白名单皮肤标识可提供给模型参考: " + skinJson);
+
         String prompt = NavAiThemePrompts.userPrompt(current, "换个颜色", null);
-        assertFalse(prompt.contains("secret-css-token"));
-        assertFalse(prompt.contains("secret_js_token"));
+        assertFalse(prompt.contains("secret_skin_token"));
         // 修正提示词同样脱敏
         String fix = NavAiThemePrompts.correctionPrompt(current, List.of("问题一"), "换个颜色");
-        assertFalse(fix.contains("secret-css-token"));
+        assertFalse(fix.contains("secret_skin_token"));
         assertTrue(fix.contains("上一次生成"));
     }
 
@@ -143,6 +150,7 @@ class NavAiThemePromptsTest {
         assertFalse(fieldProps.containsKey("allowVisitorOverride"));
         assertFalse(fieldProps.containsKey("customCss"));
         assertFalse(fieldProps.containsKey("customJs"));
+        assertFalse(fieldProps.containsKey("skin"), "皮肤由管理员选择，AI 不可修改");
 
         Map<String, Object> radius = (Map<String, Object>) fieldProps.get("radius");
         assertEquals(List.of("none", "sm", "md", "lg"), radius.get("enum"));

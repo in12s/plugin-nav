@@ -1,9 +1,9 @@
 /**
- * 页面设计的纯逻辑：模板库（含模板原始 CSS/JavaScript 代码）、设计归一、设计与设计名校验。
+ * 页面设计的纯逻辑：模板库（6 套预制模板 = 一套主题参数 + 一个内置皮肤标识 skin）、设计归一、设计与设计名校验。
  * 不依赖 DOM / 宿主，可直接在 Node 中单测；与后端 NavValidator.normalizeDesigns 保持同一套规则。
  */
-import type { NavDesign, NavTheme, NavThemeColors } from "@/types/nav";
-import { THEME_PRESET_RE, THEME_PRESETS, defaultTheme, normalizeTheme, themeOfPreset } from "./theme.ts";
+import type { NavDesign, NavSkin, NavTheme, NavThemeColors } from "@/types/nav";
+import { THEME_PRESET_RE, THEME_PRESETS, THEME_SKINS, defaultTheme, normalizeTheme, themeOfPreset } from "./theme.ts";
 
 export const MAX_DESIGNS = 20;
 export const MAX_DESIGN_NAME = 40;
@@ -35,19 +35,20 @@ function template(
   description: string,
   presetId: string,
   overrides: Partial<NavTheme>,
-  colors: { light?: Partial<NavThemeColors>; dark?: Partial<NavThemeColors> } = {},
-  code: { css?: string; js?: string } = {}
+  colors: { light?: Partial<NavThemeColors>; dark?: Partial<NavThemeColors> } = {}
 ): NavDesignTemplate {
   const base = THEME_PRESETS.find((p) => p.preset === presetId) ?? THEME_PRESETS[0];
   const theme = themeOfPreset(base);
+  // 6 套预制模板各自绑定一个内置皮肤（白名单标识）：专属外观由前台 nav.html 的静态 CSS 与固定脚本按 data-skin 呈现，
+  // 模板不携带也不接受任何 CSS / JavaScript 源码。
+  const skin: NavSkin = (THEME_SKINS as readonly string[]).includes(id) ? (id as NavSkin) : "none";
   const merged: NavTheme = {
     ...theme,
     ...overrides,
     preset: THEME_PRESET_RE.test(id) ? id : theme.preset,
     light: { ...theme.light, ...(colors.light ?? {}) },
     dark: { ...theme.dark, ...(colors.dark ?? {}) },
-    customCss: code.css ?? "",
-    customJs: code.js ?? "",
+    skin,
   };
   return { id, name, description, theme: normalizeTheme(merged) };
 }
@@ -80,24 +81,6 @@ export const DESIGN_TEMPLATES: NavDesignTemplate[] = [
     {
       light: { accent: "#0058d0", bgTop: "#eef3ff", bgBottom: "#ffe4f1" },
       dark: { accent: "#6cb6ff", bgTop: "#0b0c1a", bgBottom: "#1a1230" },
-    },
-    {
-      css: `/* 液态玻璃：半透明面板与高光描边（卡片本体的玻璃质感由「玻璃」卡片样式与扫光交互呈现；面板与卡片都不加背景模糊，改由半透明底 + 高光描边呈现，避免嵌套模糊带来的 GPU 负担与电流声） */
-section {
-  background: color-mix(in srgb, var(--surface) 44%, transparent);
-  border-color: color-mix(in srgb, #ffffff 50%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 18px 40px -28px rgba(0, 88, 208, 0.45);
-}`,
-      js: `// 液态玻璃：卡片高光跟随指针移动
-document.querySelectorAll("#webPanel .card").forEach((card) => {
-  card.addEventListener("pointermove", (event) => {
-    const rect = card.getBoundingClientRect();
-    const x = ((event.clientX - rect.left) / rect.width) * 100;
-    const y = ((event.clientY - rect.top) / rect.height) * 100;
-    card.style.setProperty("--mx", x.toFixed(1) + "%");
-    card.style.setProperty("--my", y.toFixed(1) + "%");
-  });
-});`,
     }
   ),
   template(
@@ -121,39 +104,6 @@ document.querySelectorAll("#webPanel .card").forEach((card) => {
     {
       light: { accent: "#176b62", bgTop: "#eef4f3", bgBottom: "#d7e9e4" },
       dark: { accent: "#5fc9b9", bgTop: "#0b1f1c", bgBottom: "#123f39" },
-    },
-    {
-      css: `/* 森林墨绿：纸感底色、衬线标题与错峰入场 */
-h2 {
-  font-family: Georgia, "Songti SC", "SimSun", serif;
-  letter-spacing: 0.08em;
-}
-
-section {
-  background: color-mix(in srgb, var(--surface) 92%, #eef4f3);
-  border-color: color-mix(in srgb, #176b62 16%, transparent);
-}
-
-.card {
-  border-color: color-mix(in srgb, #176b62 10%, transparent);
-  animation: forest-fade 0.45s ease both;
-  animation-delay: calc(var(--i, 0) * 30ms);
-}
-
-.card:hover {
-  background: color-mix(in srgb, #176b62 7%, var(--surface));
-}
-
-@keyframes forest-fade {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-html[data-motion="off"] .card { animation: none; }`,
-      js: `// 森林墨绿：给卡片写入序号，配合 CSS 错峰淡入
-document.querySelectorAll("#webPanel .card").forEach((card, index) => {
-  card.style.setProperty("--i", String(index % 24));
-});`,
     }
   ),
   template(
@@ -177,38 +127,6 @@ document.querySelectorAll("#webPanel .card").forEach((card, index) => {
     {
       light: { accent: "#5446e5", bgTop: "#f4f2ff", bgBottom: "#e2f5ff" },
       dark: { accent: "#8b7cff", bgTop: "#090b16", bgBottom: "#1b1640" },
-    },
-    {
-      css: `/* 极光夜色：极光描边与星点微光 */
-section {
-  border-color: color-mix(in srgb, #8b7cff 24%, transparent);
-  box-shadow: 0 20px 48px -34px rgba(139, 124, 255, 0.7), var(--panel-shadow);
-}
-
-.card {
-  background: color-mix(in srgb, #8b7cff 6%, var(--card-bg));
-}
-
-.card:hover {
-  border-color: color-mix(in srgb, #8b7cff 48%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, #8b7cff 26%, transparent), 0 14px 28px -18px #8b7cff;
-}
-
-.card .badge {
-  animation: aurora-twinkle 3.6s ease-in-out infinite;
-  animation-delay: var(--twinkle, 0s);
-}
-
-@keyframes aurora-twinkle {
-  0%, 100% { box-shadow: var(--tile-shadow); }
-  50% { box-shadow: 0 0 14px -2px color-mix(in srgb, #8b7cff 62%, transparent); }
-}
-
-html[data-motion="off"] .card .badge { animation: none; }`,
-      js: `// 极光夜色：给徽标依次加上错开节奏的极光微光
-document.querySelectorAll("#webPanel .card .badge").forEach((badge, index) => {
-  badge.style.setProperty("--twinkle", (index % 12) * 0.28 + "s");
-});`,
     }
   ),
   template(
@@ -232,34 +150,6 @@ document.querySelectorAll("#webPanel .card .badge").forEach((badge, index) => {
     {
       light: { accent: "#d6487f", bgTop: "#ffe3ec", bgBottom: "#fff4dd" },
       dark: { accent: "#ff9ebd", bgTop: "#221226", bgBottom: "#1a1020" },
-    },
-    {
-      css: `/* 晨光渐变：暖粉柔光与圆润徽标 */
-section {
-  background: color-mix(in srgb, var(--surface) 88%, #fff4dd);
-  box-shadow: 0 20px 44px -32px rgba(214, 72, 127, 0.55);
-}
-
-.brand-name {
-  letter-spacing: 0.08em;
-}
-
-.card:hover {
-  background: color-mix(in srgb, #d6487f 8%, var(--surface));
-  border-color: color-mix(in srgb, #d6487f 30%, transparent);
-  box-shadow: 0 10px 22px -16px rgba(214, 72, 127, 0.75);
-}
-
-.card .badge {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 5px 12px -6px rgba(214, 72, 127, 0.45);
-}
-
-[data-daypart="morning"] body::before { filter: saturate(1.04) brightness(1.02); }
-[data-daypart="dusk"] body::before { filter: saturate(1.08) hue-rotate(-6deg); }`,
-      js: `// 晨光渐变：按当前时段切换页面氛围（晨 / 昼 / 暮）
-const hour = new Date().getHours();
-document.documentElement.dataset.daypart =
-  hour < 11 ? "morning" : hour < 18 ? "day" : "dusk";`,
     }
   ),
   template(
@@ -284,56 +174,6 @@ document.documentElement.dataset.daypart =
     {
       light: { accent: "#111111", bgTop: "#ffffff", bgBottom: "#f6f6f7" },
       dark: { accent: "#f2f2f2", bgTop: "#0b0b0c", bgBottom: "#141416" },
-    },
-    {
-      css: `/* 极简黑白：细描边、无阴影与反色悬停 */
-h2 {
-  letter-spacing: 0.06em;
-}
-
-section {
-  box-shadow: none;
-}
-
-.card {
-  border-radius: 0;
-  padding: 8px 12px;
-}
-
-.card:hover {
-  background: var(--text);
-  border-color: var(--text);
-  color: var(--bg-fallback);
-  box-shadow: none;
-  transform: none;
-}
-
-.card:hover .name,
-.card:hover .badge {
-  color: var(--bg-fallback);
-}
-
-.card:hover .badge {
-  background: transparent;
-  border-color: color-mix(in srgb, var(--bg-fallback) 35%, transparent);
-  box-shadow: none;
-  transform: none;
-}
-
-html.using-keyboard .card:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 3px;
-}`,
-      js: `// 极简黑白：仅在键盘操作时显示清晰的焦点描边
-if (!window.__navMonoKeys) {
-  window.__navMonoKeys = true;
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Tab") document.documentElement.classList.add("using-keyboard");
-  });
-  document.addEventListener("pointerdown", () => {
-    document.documentElement.classList.remove("using-keyboard");
-  });
-}`,
     }
   ),
   template(
@@ -359,53 +199,6 @@ if (!window.__navMonoKeys) {
     {
       light: { accent: "#0b7f99", bgTop: "#ecfeff", bgBottom: "#dff3ff" },
       dark: { accent: "#22d3ee", bgTop: "#0b3b4a", bgBottom: "#0f172a" },
-    },
-    {
-      css: `/* 星点科技：终端光标、霓虹网格与扫描高光 */
-.brand-name::after {
-  content: "_";
-  margin-left: 2px;
-  color: var(--accent);
-  animation: star-blink 1.1s steps(2, start) infinite;
-}
-
-h2 {
-  text-transform: uppercase;
-  letter-spacing: 0.16em;
-}
-
-h2::after {
-  content: attr(data-n) " //";
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--accent);
-}
-
-section {
-  background: color-mix(in srgb, var(--surface) 55%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 22%, transparent);
-}
-
-.card {
-  border: 1px solid transparent;
-}
-
-.card:hover {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent), 0 0 22px -6px color-mix(in srgb, var(--accent) 65%, transparent);
-}
-
-@keyframes star-blink {
-  to { opacity: 0; }
-}
-
-html[data-motion="off"] .brand-name::after { animation: none; }`,
-      js: `// 星点科技：把分组数量补零成终端风格计数
-document.querySelectorAll("#webPanel section h2").forEach((title) => {
-  const count = title.getAttribute("data-n") || "0";
-  title.setAttribute("data-n", count.padStart(2, "0"));
-});`,
     }
   ),
 ];

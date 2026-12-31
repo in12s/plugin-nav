@@ -23,7 +23,7 @@
   <a href="https://github.com/in12s/plugin-nav/releases"><img src="docs/assets/release.svg" alt="Release: v1.0.0"></a>
   <img src="docs/assets/halo.svg" alt="Compatibility: Halo 2.28+">
   <img src="docs/assets/java.svg" alt="Runtime: Java 21">
-  <img src="docs/assets/tests.svg" alt="Tests: Java 156, UI 68">
+  <img src="docs/assets/tests.svg" alt="Tests: Java 157, UI 68">
   <a href="LICENSE"><img src="docs/assets/license.svg" alt="License: GPL-3.0"></a>
 </p>
 
@@ -60,7 +60,7 @@
 - **设计管理**：「页面设计」标签页保存多套设计（最多 20 个，`id` `^[a-z0-9-]{1,32}$`，名称 1~40 字，描述 ≤120 字），启用 / 复制 / 删除后立即保存，无底部保存栏。
 - **设计工作室**：按 AI / 布局 / 效果 / 样式 / 配置分区编辑，右侧三端实时预览与弹窗放大预览；支持 `Ctrl+S`、离开确认、409 冲突重新加载；≤1024px 菜单移到顶部横排、预览在面板下方。
 - **外观参数**：12 种背景特效、8 种交互样式、3 档动画速度、3 档效果强度、4 种入场动效，玻璃卡片、圆角、密度、列数、最大宽度、字体、配色、深浅模式，以及启用动效、减弱动态效果、显示搜索框开关；`reduceMotion` 开启时前台停止动效与背景模糊。
-- **主题只暴露白名单参数**：服务端把 18 个样式字段输出为 `:root` 与 `[data-theme="dark"]` CSS 变量，非法值回落默认而不报错；工作室不提供代码编辑，`customCss` / `customJs` 仅作兼容字段保留（来自预制模板或历史设计），正式前台输出时转义闭合标签并限制长度，后台预览只应用 CSS、不执行自定义 JS。
+- **主题只暴露白名单参数**：服务端把 18 个样式字段输出为 `:root` 与 `[data-theme="dark"]` CSS 变量，非法值回落默认而不报错；工作室不提供任何代码编辑，主题中也不存在自定义 CSS / JavaScript 字段——6 套预制模板的专属外观改由内置皮肤标识 `skin`（服务端白名单 `none` 或 6 个模板 id）声明式驱动，页面只按标识启用 `nav.html` 自带的静态样式与固定脚本，不接受任何外部样式或脚本片段。
 
 ### AI（可选，默认不可用）
 
@@ -86,6 +86,8 @@
 > Halo 的 `RequestInfoFactory` 把「没有资源名的 GET」解析为 `list` 动词，本插件接口路径均无 `{name}` 段，因此读取类接口授予 `list`。
 
 已用非超级管理员账号实测（见 `docs/MANUAL-TEST.md`）：仅分配 `plugin-nav-role-manage` 的用户可看到「工具 → 网址导航」并正常读写配置；无角色用户调用上述接口均 403，侧边栏也没有入口；匿名访问被重定向到登录页。登录、改密、退出统一使用 Halo 账号。
+
+- **可授权写入面不含可执行内容**：`PUT /state` 的请求体只保留白名单主题参数——外观由颜色（`#rrggbb`）、枚举、数值与内置皮肤标识组成，`NavConfig.Theme` 中不存在 `customCss` / `customJs` 字段，旧客户端多提交的自定义代码字段在反序列化时被丢弃，不落库也不进入公开页面；`/nav` 只输出服务端常量与转义后的文本，没有由配置拼接的 `<style>` / `<script>` 块。因此被授予 `plugin-nav-role-manage` 的普通用户只能调整白名单外观参数，无法把脚本或样式写入配置、也无法让公开页面输出；自定义代码能力不再提供（也不存在仅超级管理员可用的自定义代码通道）。
 
 ## 快速开始
 
@@ -157,7 +159,7 @@ groups: [{ id, name, disabled, items: [{ id, name, url, icon, iconHost, tint, le
 ```bash
 cd plugin-nav
 ./gradlew build          # Windows: gradlew.bat build
-./gradlew test           # Java 单元测试（16 个测试类 / 156 项）
+./gradlew test           # Java 单元测试（16 个测试类 / 157 项）
 cd ui && node --test tests/*.test.ts   # UI 单元测试（7 个文件 / 68 项）
 ./gradlew haloServer     # 需要本地 Docker，自动起 Halo 联调
 ```
@@ -216,7 +218,7 @@ Group：`console.api.cn.in12/v1alpha1`，前缀 `/apis/console.api.cn.in12/v1alp
 
 成功返回：`{theme, changes:[{field,label,from,to}], warnings, usage, finishReason, summary}`：`theme` 为清洗合并后的完整主题（未提及字段保持 `current`，`preset` 置为 `custom`），`changes` 为中文改动清单。
 
-失败码同上（另有 `422 ai-no-change`）。AI 输出经白名单字段清洗：颜色必须 `^#[0-9a-fA-F]{6}$` 并转小写，枚举/数值/布尔越界或类型错误忽略并 warning；`customCss/customJs`、`preset`、`allowVisitorOverride` 不接受；提示词中当前主题 JSON 已剔除 `customCss/customJs` 正文。
+失败码同上（另有 `422 ai-no-change`）。AI 输出经白名单字段清洗：颜色必须 `^#[0-9a-fA-F]{6}$` 并转小写，枚举/数值/布尔越界或类型错误忽略并 warning；`preset`、`allowVisitorOverride`、`skin` 不接受（皮肤由管理员在模板中选择）；提示词中当前主题 JSON 只保留白名单字段，非法皮肤会被清空，不向模型暴露任何脚本或样式片段。
 
 </details>
 
@@ -247,7 +249,7 @@ spec:
     theme: { preset, defaultMode, light:{accent,bgTop,bgBottom}, dark:{accent,bgTop,bgBottom},
              radius, card, density, columns, maxWidth, background, font,
              motion, reduceMotion, showSearch, allowVisitorOverride, effectBg, interactive, speed, fxIntensity, entrance,
-             customCss, customJs }
+             skin }
     designs: [{ id, name, description, theme:{...同上...}, updatedAt }]
     activeDesignId
   groups: [{ id, name, disabled, items: [{ id, name, url, icon, iconHost, tint, letterColor, initial, disabled }] }]
@@ -255,11 +257,11 @@ spec:
 ```
 
 - `settings.siteContent`：站内内容导航配置，默认 `enabled: true`、四类均开启，标题默认「最新文章」「独立页面」「内容分类」「内容标签」，条数默认 12/12/12/20（1~50）。
-- `settings.theme`：主题外观。`preset`（`^[a-z0-9-]{1,32}$`）、`defaultMode`（`system|light|dark`）、`light`/`dark`（各 `accent`/`bgTop`/`bgBottom`，`#rrggbb`）、`radius`（`none|sm|md|lg`）、`card`（`soft|outline|solid|ghost|glass`）、`density`（`compact|normal|cozy`）、`columns`（`0|4|5|6`，`0`=宽屏 5 列自动）、`maxWidth`（`960|1120|1280|1440`）、`background`（`gradient|plain|grid|dots`）、`font`（`system|serif|round|mono`）、`motion` / `showSearch`（默认 `true`；`showSearch` 仅保留兼容，界面已不提供开关）、`reduceMotion`（默认 `false`，为 `true` 时 `<html>` 输出 `data-reduce-motion="on"` 并停用背景模糊与滤镜）、`effectBg`（`none|mesh|bokeh|vignette|flow|blobs|aurora|particles|laser|gridpulse|scan|meteor`）、`interactive`（`none|lift|spotlight|glow|sheen|borderflow|tilt|neon`）、`speed`（`slow|normal|fast`）、`fxIntensity`（`subtle|normal|bold`）、`entrance`（`none|fade|rise|stagger`）、`customCss`（≤20000 字符）、`customJs`（≤10000 字符）；`allowVisitorOverride` 仅为旧配置兼容保留。旧配置 `theme == null` 与默认外观等价。
+- `settings.theme`：主题外观。`preset`（`^[a-z0-9-]{1,32}$`）、`defaultMode`（`system|light|dark`）、`light`/`dark`（各 `accent`/`bgTop`/`bgBottom`，`#rrggbb`）、`radius`（`none|sm|md|lg`）、`card`（`soft|outline|solid|ghost|glass`）、`density`（`compact|normal|cozy`）、`columns`（`0|4|5|6`，`0`=宽屏 5 列自动）、`maxWidth`（`960|1120|1280|1440`）、`background`（`gradient|plain|grid|dots`）、`font`（`system|serif|round|mono`）、`motion` / `showSearch`（默认 `true`；`showSearch` 仅保留兼容，界面已不提供开关）、`reduceMotion`（默认 `false`，为 `true` 时 `<html>` 输出 `data-reduce-motion="on"` 并停用背景模糊与滤镜）、`effectBg`（`none|mesh|bokeh|vignette|flow|blobs|aurora|particles|laser|gridpulse|scan|meteor`）、`interactive`（`none|lift|spotlight|glow|sheen|borderflow|tilt|neon`）、`speed`（`slow|normal|fast`）、`fxIntensity`（`subtle|normal|bold`）、`entrance`（`none|fade|rise|stagger`）、`skin`（内置皮肤标识，白名单 `none|liquid-glass|forest-ink|aurora-night|dawn-blush|minimal-mono|star-tech`，非法值回落 `none`，旧设计只带模板 `preset` 时自动迁移到同名皮肤）；`allowVisitorOverride` 仅为旧配置兼容保留。旧配置 `theme == null` 与默认外观等价。
 - `settings.designs` / `settings.activeDesignId`：页面设计列表（最多 20 个；`id` 为 `^[a-z0-9-]{1,32}$`，`name` 1~40 字、`description` ≤120 字）与「使用中」设计 id；`activeDesignId` 只在指向存在的设计且其主题与 `settings.theme` 一致时保留。
 - 站内分组**不写入** `groups`，每次渲染 `/nav` 时由 `NavSiteContentService` 实时聚合（聚合结果缓存 15 秒，保存配置即失效）。
 - 预置数据：`src/main/resources/extensions/nav-config.yaml`（8 个常用分类、95 个站点、4 个搜索引擎，`faviconEnabled: false`、`engineFaviconEnabled: false`）。
-- 校验规则：`NavValidator`（URL 仅允许 http/https；图片仅允许 http(s) 或 png/jpeg/webp/gif 的 data URI；名称 / 数量 / 图片大小 / 自定义代码长度有上限）。
+- 校验规则：`NavValidator`（URL 仅允许 http/https；图片仅允许 http(s) 或 png/jpeg/webp/gif 的 data URI；名称 / 数量 / 图片大小有上限；颜色必须 `#rrggbb`，枚举与皮肤标识必须命中白名单）。
 - 备份与迁移：Console →「插件」→ 本插件详情页查看/编辑 `NavConfig` 对象；或使用「导出 HTML」保留静态页。
 
 ## 架构与源码构建
@@ -272,7 +274,7 @@ spec:
 | `src/main/resources/web/nav.html` | 前台导航页模板（含主题/布局/搜索/模式切换/访客调色板脚本与样式） |
 | `src/main/resources/extensions` | 预置 `nav-config.yaml` 与角色模板 `role-template.yaml` |
 | `src/main/resources/logo.png`、`logo-128.png` | 插件 Logo（512px）与前台页面图标/默认 Logo（128px） |
-| `src/test/java/cn/in12/nav` | 16 个测试类 / 156 项（渲染、路由、站内内容、Console API、角色模板、设计、主题、插件与 AI） |
+| `src/test/java/cn/in12/nav` | 16 个测试类 / 157 项（渲染、路由、站内内容、Console API、角色模板、设计、主题、插件与 AI） |
 | `ui/` | Console 原生插件页面（Vue 3 + `@halo-dev/components`）：管理页、设计工作室、配置/站点/设计标签页、AI 面板与工具函数、68 项 Node 单测 |
 | `docs/` | `MANUAL-TEST.md` 人工测试与审查记录、`screenshots/` 核心界面截图（10 张，真实 Halo 2.28.0 界面）、`assets/` 本 README 的徽章与 wordmark |
 
@@ -328,7 +330,7 @@ tests/                    # Node 内置测试（7 个文件 / 68 项：nav-utils
 git clone https://github.com/in12s/plugin-nav.git
 cd plugin-nav
 ./gradlew build          # Windows: gradlew.bat build
-./gradlew test           # 16 个测试类 / 156 项
+./gradlew test           # 16 个测试类 / 157 项
 cd ui && node --test tests/*.test.ts   # 7 个文件 / 68 项
 ```
 
@@ -368,7 +370,7 @@ cd ui && node --test tests/*.test.ts   # 7 个文件 / 68 项
 - **保存位置与期限**：数据保存在站点自己的数据库（Halo 自定义模型 `cn.in12/v1alpha1 NavConfig/default`），保存期限为直到管理员删除该对象或卸载并清理数据；插件不向开发者或任何第三方回传配置。
 - **是否传第三方**：
   - 默认不发起任何第三方请求。`favicon.im`：仅当管理员开启「获取站点图标」或「获取搜索引擎图标」（默认关闭、两个开关独立）后，由访客浏览器直接请求 `https://favicon.im/<域名>?size=64`，此时访客 IP、User-Agent 与所访问域名会发送给该服务；加载失败图标自动移除 / 回退首字。站点图标推荐在「更多设置」填写 https 地址或上传本地图片（转为 data URI 存于站点）。
-  - AI（可选，默认不可用）：仅当管理员安装并启用 AI Foundation 且配置了默认语言模型后，由 Halo 服务端通过 AI Foundation 把提示词（站点设计还包含现有分类名称；样式设计还包含 18 个样式字段的当前主题与最近对话历史，已剔除 `customCss/customJs` 正文）与所选模型名发送给管理员自己在 AI Foundation 中配置的模型供应商；结果只返回给当前管理员，插件不存储提示词与输出，日志只记录数量/时长/结束原因/token 用量/错误类型，不记录提示词与输出原文。
+  - AI（可选，默认不可用）：仅当管理员安装并启用 AI Foundation 且配置了默认语言模型后，由 Halo 服务端通过 AI Foundation 把提示词（站点设计还包含现有分类名称；样式设计还包含 18 个样式字段的当前主题与最近对话历史，不含任何脚本或样式片段）与所选模型名发送给管理员自己在 AI Foundation 中配置的模型供应商；结果只返回给当前管理员，插件不存储提示词与输出，日志只记录数量/时长/结束原因/token 用量/错误类型，不记录提示词与输出原文。
 - **遥测 / 统计 / 崩溃上报 / 广告 / 推荐 / AI 分析 / 跨站追踪**：均不存在。访客的调色板选择（`nav-design`）、深浅偏好（`nav-theme`）、导航模式（`nav-mode`）只写入浏览器 `localStorage`，不上传服务器；后台预览与界面资源全部同源，不加载外部字体或 CDN。
 - **用户关闭 / 删除 / 导出 / 解绑 / 撤销方式**：访客可在浏览器清除站点数据（`localStorage`）重置本机偏好；管理员可在后台「配置」中清除 Logo / 图标与关闭图标开关，或在 Console 删除 `NavConfig/default`、停用或卸载插件；配置可通过「导出 HTML」导出静态页，或直接在 Console 查看/复制 `NavConfig` 的 `spec`。
 
@@ -410,7 +412,7 @@ cd ui && node --test tests/*.test.ts   # 7 个文件 / 68 项
 - 目标 Halo：`2.28+`（Java 21）；本地在 Halo 2.28.0 + H2 上实测通过。
 - 预置的 8 个分类、95 个站点只是示例数据，首次初始化后可在后台删除或替换。
 - 设计工作室 AI 分区、AI 生成样式均为**可选功能**：需安装官方插件 AI Foundation（`>=1.4.0 & <2.0.0`）并配置支持结构化输出的语言模型作为默认语言模型；未安装或未配置时 AI 分区给出明确引导，其余功能完全不受影响。AI 调用产生的费用由管理员在 AI Foundation 中配置的模型供应商按其计费规则向管理员收取，本插件不收费、不代收；不使用 AI 功能可直接不安装 AI Foundation 或不在 AI 分区发起生成（本插件无订阅、无激活码）；AI 生成的内容（分类、站点、主题样式）未经人工逐项校验，不代表开发者推荐；主题改动只作用于当前草稿、不点保存不生效，可随时撤销，应用到站点前请管理员自行确认。
-- 6 套预制模板（液态玻璃 / 森林墨绿 / 极光夜色 / 晨光渐变 / 极简黑白 / 星点科技）的专属外观由模板自带的一小段原始 CSS / JavaScript 呈现（保存在主题的 `customCss` / `customJs` 字段，随模板复制到新建设计；代码为开发者自写，仅操作页面 DOM——指针高光、卡片序号、徽标节奏、时段属性、键盘焦点、终端风格计数，不含网络请求、Cookie / `localStorage` 读写、`eval`、动态加载或外部脚本；历史设计已保存的自定义代码照旧输出）。这些代码仅在正式导航页生效，后台预览只应用 CSS、不执行自定义 JavaScript；AI 不会读取或改写这两段代码。
+- 6 套预制模板（液态玻璃 / 森林墨绿 / 极光夜色 / 晨光渐变 / 极简黑白 / 星点科技）的专属外观由服务端白名单的**内置皮肤标识** `skin` 声明式驱动：保存的只是模板 id（如 `star-tech`），页面据此启用 `nav.html` 自带的静态 CSS 与固定脚本（`html[data-skin="..."]` 规则下的层叠、衬线标题、极光描边、时段氛围、键盘焦点、终端光标等），配置与请求中不携带也不接受任何 CSS / JavaScript 源码；历史设计里残留的 `customCss` / `customJs` 字段会被忽略并丢弃。后台预览与正式导航页使用同一份内置样式，AI 不会读取或改写皮肤标识。
 - 默认 Logo 使用与页面同目录的 `logo.png`（由页内脚本按当前访问路径推导），因此根部署、子路径部署与反向代理到独立域名均可显示；如自定义了 Logo，则直接使用你填写的地址。
 - 截图与演示均来自真实 Halo 2.28.0 + 预置示例数据（8 个分类、95 个公开常用站点），站点只显示名称首字徽标，不展示任何第三方网站图标；AI 结果截图来自 AI Foundation 真实调用本地配置的模型。
 - 更完整的验证范围与环境说明见 `docs/MANUAL-TEST.md`。

@@ -17,7 +17,7 @@ import org.springframework.http.HttpStatus;
  */
 final class NavAiThemeMapper {
 
-    /** 允许模型修改的字段（不含 preset / allowVisitorOverride / customCss / customJs：前者是来源与站点策略，后两者是管理员手写代码）。 */
+    /** 允许模型修改的字段（不含 preset / allowVisitorOverride / skin：前两者是来源与站点策略，后者是内置皮肤标识，由管理员选择）。 */
     private static final Set<String> KNOWN_FIELDS = Set.of(
         "defaultMode", "light", "dark", "radius", "card", "density",
         "columns", "maxWidth", "background", "font", "motion", "reduceMotion", "showSearch",

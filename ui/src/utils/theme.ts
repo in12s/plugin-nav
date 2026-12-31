@@ -7,6 +7,7 @@ import type {
   NavEntrance,
   NavFxIntensity,
   NavInteractive,
+  NavSkin,
   NavSpeed,
   NavTheme,
   NavThemeColors,
@@ -49,8 +50,15 @@ export const THEME_INTERACTIVES = [
 export const THEME_SPEEDS = ["slow", "normal", "fast"] as const;
 export const THEME_FX_INTENSITIES = ["subtle", "normal", "bold"] as const;
 export const THEME_ENTRANCES = ["none", "fade", "rise", "stagger"] as const;
-export const MAX_CUSTOM_CSS = 20000;
-export const MAX_CUSTOM_JS = 10000;
+export const THEME_SKINS: readonly NavSkin[] = [
+  "none",
+  "liquid-glass",
+  "forest-ink",
+  "aurora-night",
+  "dawn-blush",
+  "minimal-mono",
+  "star-tech",
+] as const;
 
 /** 主题模板：一套完整的颜色 + 形状 + 布局参数，点击即可整体套用。 */
 export interface NavThemePreset extends NavTheme {
@@ -89,8 +97,7 @@ function theme(
     fxIntensity: "normal",
     entrance: "none",
     allowVisitorOverride: true,
-    customCss: "",
-    customJs: "",
+    skin: "none",
     ...rest,
   };
 }
@@ -218,8 +225,7 @@ export function themeOfPreset(p: NavThemePreset): NavTheme {
     fxIntensity: p.fxIntensity,
     entrance: p.entrance,
     allowVisitorOverride: p.allowVisitorOverride,
-    customCss: p.customCss ?? "",
-    customJs: p.customJs ?? "",
+    skin: p.skin ?? "none",
   };
 }
 
@@ -273,15 +279,16 @@ export function normalizeTheme(raw: Partial<NavTheme> | null | undefined): NavTh
     fxIntensity: oneOf<NavFxIntensity>(src.fxIntensity, THEME_FX_INTENSITIES, d.fxIntensity),
     entrance: oneOf<NavEntrance>(src.entrance, THEME_ENTRANCES, d.entrance),
     allowVisitorOverride: src.allowVisitorOverride !== false,
-    customCss: limitCode(src.customCss, MAX_CUSTOM_CSS),
-    customJs: limitCode(src.customJs, MAX_CUSTOM_JS),
+    skin: normalizeSkin(src.skin, preset),
   };
 }
 
-/** 自定义代码归一：null 视为空串、去首尾空白、超长截断（与后端 NavValidator.limitCode 一致）。 */
-function limitCode(v: unknown, max: number): string {
-  const s = String(v ?? "").trim();
-  return s.length > max ? s.slice(0, max) : s;
+/** 内置皮肤归一：只接受白名单标识；未显式给出时，历史设计只带旧模板 preset 的迁移到同名皮肤（与后端 NavValidator.normalizeTheme 一致）。 */
+function normalizeSkin(raw: unknown, preset: string): NavSkin {
+  const s = String(raw ?? "").trim().toLowerCase();
+  if ((THEME_SKINS as readonly string[]).includes(s)) return s as NavSkin;
+  if (s) return "none";
+  return (THEME_SKINS as readonly string[]).includes(preset) ? (preset as NavSkin) : "none";
 }
 
 /** 当前主题在视觉上匹配哪套模板；都不匹配时返回 "custom"。

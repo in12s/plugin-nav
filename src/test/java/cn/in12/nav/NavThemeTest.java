@@ -318,18 +318,19 @@ class NavThemeTest {
     }
 
     @Test
-    void customScriptIsWrappedAndSkippedInPreviewFrames() {
+    void themeAttrsOnlyEmitsWhitelistedSkinIdentifier() {
         NavConfig.Settings s = new NavConfig.Settings();
         NavConfig.Theme t = new NavConfig.Theme();
-        t.setCustomJs("window.__navTest = 1;");
         s.setTheme(t);
-        String html = NavRender.customScriptHtml(NavValidator.normalizeTheme(t));
-        assertTrue(html.contains("window.self!==window.top"), "预览 iframe 内不执行自定义脚本");
-        assertTrue(html.contains("'use strict'"), "脚本以严格模式包裹");
-        assertTrue(html.contains("try{"), "脚本以 try/catch 隔离错误");
-        assertTrue(html.contains("window.__navTest = 1;"), "脚本正文保留");
-        // 空脚本不输出
-        assertEquals("", NavRender.customScriptHtml(NavValidator.defaultTheme()));
+        assertEquals("", NavRender.themeAttrs(s), "默认皮肤 none 不输出 data-skin");
+
+        t.setSkin("forest-ink");
+        assertEquals(" data-skin=\"forest-ink\"", NavRender.themeAttrs(s), "只输出白名单内的皮肤常量");
+
+        t.setSkin("star-tech\" onload=\"alert(1)");
+        String attrs = NavRender.themeAttrs(s);
+        assertEquals("", attrs, "非法皮肤归一为 none，不输出任何属性");
+        assertFalse(attrs.contains("onload"));
     }
 
     @Test

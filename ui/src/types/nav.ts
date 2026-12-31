@@ -152,11 +152,19 @@ export interface NavTheme {
   /** 入场动效：页面载入时播放一次。 */
   entrance: NavEntrance;
   allowVisitorOverride: boolean;
-  /** 自定义 CSS（兼容字段：历史设计/预制模板的原始样式，输出到前台 <style>；页面设计已不提供代码编辑入口）。 */
-  customCss: string;
-  /** 自定义 JavaScript（兼容字段：历史设计/预制模板的脚本，仅在正式导航页执行；页面设计已不提供代码编辑入口）。 */
-  customJs: string;
+  /** 内置皮肤标识（服务端白名单）：none 或 6 套预制模板的 id；前台由内置静态 CSS 与固定脚本声明式呈现，不接受外部 code。 */
+  skin: NavSkin;
 }
+
+/** 内置皮肤：none（无）或 6 套预制模板的内置皮肤标识。 */
+export type NavSkin =
+  | "none"
+  | "liquid-glass"
+  | "forest-ink"
+  | "aurora-night"
+  | "dawn-blush"
+  | "minimal-mono"
+  | "star-tech";
 
 /** 后台设计工作室的预览深浅模式（只影响预览 iframe，不写库）。 */
 export type NavThemePreviewMode = "system" | "light" | "dark";

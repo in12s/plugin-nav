@@ -3,32 +3,32 @@
 > 本文件记录在真实 Halo 2.28.0 上的功能、权限、安全与性能实测结论，供应用市场审核复核。历史轮次的逐条记录不再保留，需要时见仓库 git 提交历史。
 >
 > 测试环境：Halo 2.28.0（H2，Windows 本地，deployment 模式），Halo 测试服务 `http://localhost:18090`。
-> 当前制品：`build/libs/plugin-nav-1.0.0.jar`（**747879 字节**，sha256 `4015de30951c4348dd9be11233af5143ee469a6e6885f4ccb8e29997d9b2f24c`，已同步 `deploy/store-assets/plugin-nav-1.0.0.jar`；2026-12-31 第四十七轮仅精简 `plugin.yaml` 简介并重建，见 §7.6）。
+> 当前制品：`build/libs/plugin-nav-1.0.0.jar`（**746543 字节**，sha256 `b5c51f825584b1fb905a0d4c67d8893b08635879eefca56b2b8b21153fd87d25`，已同步 `deploy/store-assets/plugin-nav-1.0.0.jar`；2026-12-31 第四十九轮安全整改：彻底移除自定义 CSS / JavaScript 通道、6 套模板改为服务端白名单内置皮肤标识，见 §7.7）。
 > 测试账号：`admin`（超级管理员）、`navtester`（普通用户，仅分配角色模板 `plugin-nav-role-manage`）、`navnobody`（普通用户，仅默认 `guest`，未分配本插件角色）。
 
 ## 1. 自动化单元测试
 
-命令：`./gradlew test --offline`（JDK 21，Gradle 9.4）。**16 个测试类 / 156 项，0 失败 0 错误**（`gradle build` 含前端 `:ui:check`）。
+命令：`./gradlew test --offline`（JDK 21，Gradle 9.4）。**16 个测试类 / 157 项，0 失败 0 错误**（`gradle build` 含前端 `:ui:check`）。
 
 | 测试类 | 用例数 | 失败 | 覆盖内容 |
 |---|---|---|---|
 | `NavPluginTest` | 2 | 0 | 注册/注销 `NavConfig` Scheme；命名空间归属断言（模型组 `cn.in12` 不以 `run.halo` 开头、不以 `.halo.run` 结尾，Console API 组 `console.api.cn.in12`，主类包名 `cn.in12.nav` 非 `run.halo.*`） |
-| `NavRenderTest` | 19 | 0 | 前台渲染、占位符、页脚链接、拼音搜索键、徽标、favicon 开关、禁用分组/条目跳过、校验器归一与拒绝；站内内容分组渲染/转义/空分组跳过/默认值与 1~50 校验/标题 24 字截断；常规与站内面板分开输出、无站内内容时隐藏切换控件；自定义 CSS/JS 裁剪与长度限制、HTML 转义；**默认 Logo 不写死根路径、由页内脚本按当前访问路径推导同目录 `logo.png`**（`logoAttr` / `faviconHref`、`navDefaultLogo`）、自定义 Logo 原样输出到 `src` 与 favicon |
+| `NavRenderTest` | 20 | 0 | 前台渲染、占位符、页脚链接、拼音搜索键、徽标、favicon 开关、禁用分组/条目跳过、校验器归一与拒绝；站内内容分组渲染/转义/空分组跳过/默认值与 1~50 校验/标题 24 字截断；常规与站内面板分开输出、无站内内容时隐藏切换控件；**公开页面无任何 `nav-custom-css` / `nav-custom-js` / `customCss` / `customJs` / `__NAV_CUSTOM` 自定义代码通道，仅输出白名单 `data-skin` 标识并使用模板内置静态样式**；皮肤白名单归一（非法值回落 `none`、大小写空白归一、旧设计 `preset` 迁移同名皮肤、显式 `skin` 优先、皮肤不同则「使用中」关联清除）；宽容反序列化丢弃旧客户端提交的 `customCss`/`customJs`（不落库、不进页面）；设计数据 JSON 转义 `\u003c`；**默认 Logo 不写死根路径、由页内脚本按当前访问路径推导同目录 `logo.png`**（`logoAttr` / `faviconHref`、`navDefaultLogo`）、自定义 Logo 原样输出到 `src` 与 favicon |
 | `NavPageRouterTest` | 4 | 0 | `/nav` 弱 `ETag` 对同内容稳定、内容变更即变；`If-None-Match` 弱/强比较；`If-None-Match` 命中返回 304（零字节）；内置 Logo 静态路由 `Cache-Control: public, max-age=31536000, immutable` |
 | `NavSiteContentTest` | 19 | 0 | 站内内容归一（默认值、路径归一、非法值拒绝、自定义分组、手动条目与覆盖、条目顺序与隐藏清理、标题/条数上限）；聚合顺序与覆盖、跳过禁用/空分组、自定义分组按路径聚合、跳过隐藏手动条目、客户端失败降级空列表；`inspect` 返回全量条目（含隐藏、不限条数）；**15 秒 TTL 缓存命中且保存后失效**、TTL 过期、`onSaved` 触发失效；`pathOf` 路径提取；页面输出分组 key 为 `data-rkey` |
 | `RoleTemplateTest` | 2 | 0 | 解析 `extensions/role-template.yaml`：只读资源 `html` 必须且仅授予 `list`；`state` 授予 `list`+`update`；`ai` 授予 `list`+`create`；`ai-theme` 必须且仅授予 `create`；`ai-models`、`site-groups` 授予 `list`；**资源集合必须与 Console 接口一一对应（`html/state/ai/ai-theme/ai-models/site-groups`，不残留已删除的 `session`/`export`）**；所有 `apiGroups` 以 `console.api.` 开头且非 Halo 保留命名空间；只读资源不得被授予写动词 |
 | `NavDesignTest` | 5 | 0 | 页面设计归一：旧配置无 `designs` 时补空列表并清空 `activeDesignId`；非法/重复设计 id 重新生成、名称与说明修剪、`updatedAt` 超长清空、主题合法值小写与非法值回落；`activeDesignId` 仅在指向存在且主题与 `settings.theme` 一致时保留；超过 20 个、缺名称、名称 >40、说明 >120 抛 `NavValidationException` |
-| `NavThemeTest` | 11 | 0 | 默认主题输出；CSS 变量随配色/圆角/卡片/密度/列数/最大宽度/背景/字体枚举变化；非法颜色/枚举/数值回落默认且输出不含 `javascript`、`url(`；`data-*` 仅在非默认时输出；保存补全 `theme`、读取端兼容 `null`；默认预设常量与词表一致；新效果枚举（laser/gridpulse/scan/meteor/vignette、sheen/borderflow/tilt/neon）与 `fxIntensity`/`entrance`/`glass` 归一与属性输出；`customScriptHtml` 的 IIFE + try/catch + 预览 iframe 不执行；减弱动态效果默认关闭 |
+| `NavThemeTest` | 11 | 0 | 默认主题输出；CSS 变量随配色/圆角/卡片/密度/列数/最大宽度/背景/字体枚举变化；非法颜色/枚举/数值回落默认且输出不含 `javascript`、`url(`；`data-*` 仅在非默认时输出；保存补全 `theme`、读取端兼容 `null`；默认预设常量与词表一致；新效果枚举（laser/gridpulse/scan/meteor/vignette、sheen/borderflow/tilt/neon）与 `fxIntensity`/`entrance`/`glass` 归一与属性输出；`themeAttrs` 只输出白名单 `data-skin` 常量（默认 `none` 不输出、注入型值归一为 `none` 且不产生属性）；减弱动态效果默认关闭 |
 | `NavAiPromptsTest` | 6 | 0 | 系统提示词只允许输出导航数据并含提示词注入防护；用户提示词包含数量、应用方式提示与现有分类名（`replace` 时不带）；不泄露站内站点清单；结构化输出 schema 描述必需字段与软上限；`maxOutputTokens` 有界 |
 | `NavAiMapperTest` | 12 | 0 | AI 输出映射为草稿：合法分组/站点、非法 URL 丢弃、无协议 URL 修复与名称截断、同名分类合并去重、30 分类/60 站点上限截断、空分组丢弃并告警、兼容根数组、保留 AI Foundation 告警并追加长度告警、空输出抛错、映射结果再过 `NavValidator.normalize`、去重键归一化 |
 | `NavAiBridgeTest` | 12 | 0 | 反射桥接：可用性与模型就绪状态、结构化输出与 token 用量/告警/结束原因、`output` 缺失时回退解析 `outputText`、异常→中文提示与状态码映射、`finishReason=LENGTH` 截断提示、AI Foundation 类缺失时生成阶段降级为不可用、网关提供者在类缺失时返回 null / 存在时反射构建；**请求指定模型名时透传、为空时使用默认模型**；模型列表在无客户端/服务时返回空 |
 | `NavAiServiceTest` | 17 | 0 | 状态机（无网关、AI Foundation 未启用、未配置模型、就绪、`LinkageError` 降级）；提示词过短/过长拒绝；未就绪时生成失败；生成时组装提示词/现有分类名并映射结果；数量越界收敛、模式归一与默认值；网关错误透传与未知异常映射 502；读取现有配置失败时仍可生成；`normalizeMode` 回退 `append`；**模型可选标志与模型列表透传/降级、模型名修剪与超长忽略、`POST /ai` 与 `POST /ai-theme` 透传所选模型名** |
-| `NavAiThemePromptsTest` | 7 | 0 | 主题系统提示词（10 条规则 + 风格成套/点名效果/微调规则 + `{"summary":"","changes":{}}`）：只输出样式 JSON、可只输出改动字段、颜色 `#rrggbb` 与对比度建议、不输出 CSS/HTML/JS/`url()`、不改导航数据等、忽略提示词注入；用户提示词含字段说明、当前主题 JSON、需求与历史对话（最多 8 条、角色归一、单条截断 600 码点）；修正提示词列出对比度问题与上一次主题；结构化输出 schema 仅含白名单键、无 `preset`/`allowVisitorOverride`、全部可选、枚举与颜色 pattern 正确 |
+| `NavAiThemePromptsTest` | 7 | 0 | 主题系统提示词（10 条规则 + 风格成套/点名效果/微调规则 + `{"summary":"","changes":{}}`）：只输出样式 JSON、可只输出改动字段、颜色 `#rrggbb` 与对比度建议、不输出 CSS/HTML/JS/`url()`、不改导航数据等、忽略提示词注入；用户提示词含字段说明、当前主题 JSON、需求与历史对话（最多 8 条、角色归一、单条截断 600 码点）；修正提示词列出对比度问题与上一次主题；`themeJson` 只输出白名单皮肤（非法/注入型皮肤清空且不出现 `skin` 字段、无 `customCss`/`customJs`）；结构化输出 schema 仅含白名单键、无 `preset`/`allowVisitorOverride`/`skin`、全部可选、枚举与颜色 pattern 正确 |
 | `NavAiThemeMapperTest` | 12 | 0 | AI 返回主题片段白名单合并（18 字段、`{summary, changes}`）：局部合并保留未给字段；`preset`/`allowVisitorOverride`/未知键被忽略并告警；非法颜色/枚举/越界数值/错误类型忽略保持原值；`#ABCDEF` 归一为小写；改动清单按固定字段顺序 diff（中文 label/展示值）；无改动抛 422 `ai-no-change`、非对象输出抛 422 `ai-invalid-output`；兼容 `{"theme":{…}}`；修正轮次相对最初基准生成改动清单；WCAG 对比度问题与警告；`copy(null)` 安全 |
 | `NavAiThemeServiceTest` | 11 | 0 | `generateTheme`：提示词 2~2000 码点校验、无网关或 AI Foundation 未启用降级、以当前主题为基准合并并带对话历史、对比度不足自动修正一次、修正失败保留首次并警告、修正后仍低给「略低」警告、`ai-no-change` 与网关错误透传、空请求 400 与 `current=null` 默认主题基准；风格丰富度不足自动修正一次并合并、风格修正失败保留首次并警告、极简类需求不触发风格修正、主题生成温度 0.4 / 修正 0.15 |
 | `NavAiEndpointTest` | 14 | 0 | `GET /ai` 返回状态、模型可选标志、异常 500；`GET /ai-models` 返回列表与默认模型、不可用时返回空列表；`POST /ai` 返回草稿、`NavAiException` 透传状态码与 `{error, code}`、取消 499、未知异常 502、非法 JSON 400；`POST /ai-theme` 返回 `{theme, changes, warnings, usage, finishReason, summary}`、422 `ai-no-change` 透传、非法 JSON 400、未知异常 502；端点 group/version 为 `console.api.cn.in12/v1alpha1` |
 | `NavConsoleEndpointTest` | 3 | 0 | `GET /site-groups` 返回检视分组、失败映射 500 并带消息；**已删除路由 `/session`、`/export` 不再映射（404）** |
-| **合计** | **156** | **0** | |
+| **合计** | **157** | **0** | |
 
 UI 单元测试：`cd ui && node --test tests/*.test.ts`（Node 22，7 个文件）**68 项全部通过**（`gradle build` 内的 `:ui:check` 全过）：
 
@@ -192,6 +192,7 @@ v1.0.0 默认预置 **8 个分类 / 95 个站点**（`extensions/nav-config.yaml
 - [x] 已删除无用的 `GET /session`（此前返回登录态 HTML）与 `GET /export` 路由及其角色资源，接口面收敛为 `state / html / site-groups / ai / ai-models / ai-theme`（`NavConsoleEndpointTest.removedRoutesAreNotMapped` 断言 404）。
 - [x] jar 内 `META-INF/THIRD-PARTY-NOTICES.txt` 声明 pinyin4j（BSD 2-Clause）与 compileOnly 宿主依赖许可。
 - [x] 卸载/重装后无残留 JAR。
+- [x] **无可执行内容写入通道（第四十九轮整改）**：`NavConfig.Theme` 已彻底移除 `customCss` / `customJs` 字段；`PUT /state` 的请求体只保留颜色（`#rrggbb`）、枚举、数值与内置皮肤标识 `skin`（白名单 `none|liquid-glass|forest-ink|aurora-night|dawn-blush|minimal-mono|star-tech`），旧客户端多提交的自定义代码字段在反序列化时丢弃、不落库、不进入页面；`/nav` 不再输出任何由配置拼接的 `<style>` / `<script>` 块（模板中无 `nav-custom-css` / `nav-custom-js` / `__NAV_CUSTOM_STYLE__` / `__NAV_CUSTOM_SCRIPT__`），6 套模板专属效果全部改由 `nav.html` 内置静态 CSS（`html[data-skin="..."]`）与固定脚本按 `data-skin` 声明式呈现。即便历史数据库对象中仍存有旧 `customCss`/`customJs` 脏字段，`/nav` 也不输出（已实测，见 §7.7）。因此 `plugin-nav-role-manage` 委派角色无法通过任何接口写入脚本或样式，公开页面也不存在持久化 XSS 落点。
 
 ## 5. AI 辅助生成范围与人工审查
 
@@ -278,3 +279,22 @@ v1.0.0 默认预置 **8 个分类 / 95 个站点**（`extensions/nav-config.yaml
 - **差异核对**：新 JAR 与旧 JAR（748321 字节 / `735f2961a957e776b06e75ea0c93d1815fb1be024d0274863bb72b87faa56e1f`）各 194 个条目，无增删；唯一差异为 `plugin.yaml`（未压缩 1389 → 729 字节）。Java 字节码、前端资源、`THIRD-PARTY-NOTICES.txt` 完全一致。
 - **断言核对**：`src/test` 中无对 `description` 的断言，插件测试不受影响；`src/main/resources/plugin.yaml` 为唯一含旧描述的源文件（`build/resources` 为构建产物）。
 - **同步**：`deploy/store-assets/SUBMIT.md` 的「简介（一句话）」「制品」表大小与 sha256、截图说明、提交流程第 2 步与自查清单已更新；GitHub Release `v1.0.0` 资产已替换为新 JAR、正文制品信息与更新说明已同步；tag `v1.0.0` 重打指向新提交。
+
+### 7.7 安全整改：移除自定义 CSS/JavaScript 通道、模板改为白名单内置皮肤（2026-12-31，第四十九轮）
+
+- **驳回原因（AI Agent 初审直接驳回）**：插件角色模板 `extensions/role-template.yaml` 给普通可委派角色 `plugin-nav-role-manage` 授予了 `PUT /apis/console.api.cn.in12/v1alpha1/state`；`NavConfig.Theme` 含 `customCss`/`customJs` 字段，`NavValidator` 仅按长度截断、不做内容净化；`NavRender.customScriptHtml` / `customStyleHtml` 把这两段内容原样输出到公开 `/nav`。实测委派角色写入 `customJs` 后，匿名访问 `/nav` 即执行脚本；已登录的超级管理员访问 `/nav` 时，注入脚本能以管理员会话读取 Console 用户列表并调用用户授权接口（HTTP 200）——存储型 XSS + 垂直越权。
+- **整改决策（彻底移除该能力，不保留超管自定义代码）**：不采用「限定超级管理员专属权限」的保留方案，避免留下可执行内容通道；改为服务端常量枚举 + 模板内置静态样式，配置里不再出现任何 CSS / JavaScript 源码。
+- **后端改动**：
+  - `NavConfig.Theme`：删除 `customCss`、`customJs` 字段与 getter/setter；新增 `skin`（内置皮肤标识）。
+  - `NavValidator`：删除 `MAX_CUSTOM_CSS`/`MAX_CUSTOM_JS`/`limitCode`；新增 `THEME_SKINS`（`none` + 6 个模板 id）与旧 `preset` → 同名 `skin` 的迁移；非法 `skin` 回落 `none`；`sameTheme` 改为比较 `skin`。
+  - `NavRender`：删除 `customStyleHtml` / `customScriptHtml` / `compactCode` 与 `__NAV_CUSTOM_STYLE__` / `__NAV_CUSTOM_SCRIPT__` 占位符；`themeAttrs` 仅在 `skin != none` 时输出白名单常量 `data-skin="..."`。
+  - `NavAiThemePrompts.themeJson`：只输出白名单内 `skin`，非法值清空；`NavAiThemeMapper.KNOWN_FIELDS` 不含 `skin`（AI 不可改皮肤，亦不接受任何自定义代码字段）。
+- **前台模板 `nav.html`**：删除 `</style>__NAV_CUSTOM_STYLE__` 与 `</script>__NAV_CUSTOM_SCRIPT__` 注入位，删除 `applyCustomCode` / `restoreCustomCode` / `SERVER_STYLE` 等动态注入函数；6 套模板专属效果改由静态 CSS 段（`html[data-skin="liquid-glass"]` 等）与固定脚本 `applySkin()`（只接受 6 个白名单 id）呈现：液态玻璃面板、森林墨绿衬线标题/纸感/错峰淡入、极光描边与徽标微光、晨光暖粉与时段氛围属性 `data-daypart`、极简黑白反色悬停与键盘焦点 `using-keyboard`、星点科技终端光标与计数补零；动效均受 `data-motion="off"` / `data-reduce-motion="on"` 停用。
+- **前端 UI**：`types/nav.ts` 用 `skin: NavSkin` 取代 `customCss`/`customJs`；`utils/theme.ts` 新增 `THEME_SKINS` 与 `normalizeSkin`（白名单校验、旧 `preset` 迁移）；`utils/designs.ts` 6 套模板不再携带 CSS/JS 源码块，改为 `theme.skin = 模板 id`；`tests/designs.test.ts` 改为断言模板不含 `customCss`/`customJs`、皮肤白名单归一与旧 `preset` 迁移。全部旧字段字样在 `ui/src`、`ui/build/dist`、`src/main/resources`、`src/main/java` 清零。
+- **构建与单测**：离线 Gradle 9.4（JDK 21）`build -x test`、`test` 均 `BUILD SUCCESSFUL`；Java **16 类 / 157 项全过**（新增 `rendersWhitelistedSkinAndDesignDataWithoutAnyScriptChannel`、`skinIsWhitelistedMigratedFromLegacyPresetAndCompared`、`legacyCustomCodeFieldsAreDroppedOnSave`、`themeAttrsOnlyEmitsWhitelistedSkinIdentifier`，改写 `themeJsonAndPromptsOnlyExposeWhitelistedSkin`）；UI **7 文件 / 68 项全过**；新 JAR 内 `grep customCss|customJs|customScriptHtml|customStyleHtml|nav-custom-css|nav-custom-js|__NAV_CUSTOM` 无任何命中。
+- **制品**：`plugin-nav-1.0.0.jar` **746543 字节** / sha256 `b5c51f825584b1fb905a0d4c67d8893b08635879eefca56b2b8b21153fd87d25`（199 个条目，含新版 `web/nav.html` 86885 字节与新前端 chunk）。
+- **真实 Halo 2.28.0 实测**（`halo-2.28.0.jar`，`--server.port=18090`，工作目录 `C:/Users/insom/AppData/Local/Temp/halo-work-228`，新 JAR 替换 `plugins/plugin-nav-1.0.0.jar`；脚本 `navscripts/r49/verify-security.mjs`、`verify-legacy.mjs`、`verify-ui.mjs`、`verify-ui2.mjs`）：
+  - **委派角色注入失败（18 项）**：`navtester`（仅 `plugin-nav-role-manage`）`PUT /state` 提交 `settings.theme.customJs = "window.__nav_pwn_token__=1;fetch('/apis/api.console.halo.run/v1alpha1/users?page=1&size=5')…"` 与 `customCss = "body{display:none}/*nav-pwn-css-token*/"` 并带合法 `skin:"star-tech"` → HTTP 200 但响应与再次 `GET /state` 中均无 `customJs`/`customCss`/注入串；公开 `GET /nav` 无注入串、无 `nav-custom-js`/`nav-custom-css`，`<html>` 为 `<html lang="zh-CN" data-theme="light" data-skin="star-tech">`；非法 `skin:"star-tech\"><script>…"` → 归一 `none`，`/nav` `<html>` 无 `data-skin` 且无注入；设计 `theme` 中塞 `customCss`/`customJs` + 仅带 `preset:"liquid-glass"` → 字段被丢弃且迁移为 `skin:"liquid-glass"`；`navtester` 直连原生扩展 `GET /apis/cn.in12/v1alpha1/navconfigs/default` 与 `POST /apis/cn.in12/v1alpha1/navconfigs` 均 **403**；`admin` 登录后打开 `/nav`（含上述注入操作后）页面变量 `__nav_pwn_token__` / `__nav_pwn_users__` / `__nav_pwn_skin__` 均为 `undefined`，无自定义脚本/样式节点、无 JS 弹窗、无未捕获异常；`navnobody` GET/PUT `/state` 均 **403**；匿名 `GET /nav` 200；测试结束后恢复原配置（rev 递增写回，皮肤回到 `none`）。脚本结果 `SUMMARY ALL OK total=28`（`verify-security.log`）。
+  - **历史脏数据兼容（16 项）**：用 admin 直接 `PUT /apis/cn.in12/v1alpha1/navconfigs/default` 写入带 `customCss`/`customJs` + `skin:"aurora-night"` 的历史对象后，匿名 `/nav` 仍无注入串、无旧通道、无 `customCss`/`customJs` 字样，`<html>` 为 `<html lang="zh-CN" data-theme="light" data-skin="aurora-night">`；admin 浏览器访问 `/nav` 注入脚本不执行（`__nav_legacy_pwn__` 为 `undefined`、无弹窗/异常），皮肤 `aurora-night` 正常生效；经 `/state` 再保存一次后原始对象中的 `customCss`/`customJs` 被清理。结果 `SUMMARY ALL OK total=16`（`verify-legacy.log`）。
+  - **后台 UI 回归（9 + 5 项）**：新版前端构建下管理页（站点/配置/页面设计）与设计工作室（空白、`star-tech` 模板）加载正常；配置页与页面设计页无「自定义 CSS/JS」入口与 `customCss`/`customJs` 字样；`star-tech` 模板预览 iframe（`/nav`）`documentElement.dataset.skin === "star-tech"`、无自定义代码字段与旧通道；`GET /state`、`/html`、`/site-groups`、`/ai`、`/ai-models` 均 200；全程无未捕获异常与 console error（`verify-ui.log`；截图 `ui-01-admin.png`、`ui-04-config.png`、`ui-05-designs.png`、`ui-03-studio-star.png`）。
+- **文档同步**：README「主题只暴露白名单参数」「设定 `settings.theme` 字段说明（`skin` 取代 `customCss`/`customJs`）」「AI 输出清洗」「预制模板说明」「最小权限角色模板」新增「可授权写入面不含可执行内容」条目；`deploy/store-assets/SUBMIT.md` 补充安全整改说明与自查项；`docs/assets/tests.svg` 徽章改为 `Java 157 · UI 68`。

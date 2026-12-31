@@ -203,38 +203,48 @@ test("validateDesignMeta 与 copyDesignName", () => {
   assert.ok(long.endsWith(" 副本"));
 });
 
-test("预制模板自带原始 CSS / JavaScript 源码（可在代码面板查看与修改）", () => {
+test("预制模板绑定内置皮肤标识（不含任何 CSS / JavaScript 源码）", () => {
+  const skins = new Set(DESIGN_TEMPLATES.map((t) => t.theme.skin));
+  assert.deepEqual(
+    skins,
+    new Set(["liquid-glass", "forest-ink", "aurora-night", "dawn-blush", "minimal-mono", "star-tech"]),
+    "6 套模板各绑定一个内置皮肤，互不相同"
+  );
   for (const t of DESIGN_TEMPLATES) {
-    assert.ok(t.theme.customCss.trim().length > 40, `模板 ${t.id} 缺少 CSS 源码`);
-    assert.ok(t.theme.customJs.trim().length > 20, `模板 ${t.id} 缺少 JavaScript 源码`);
-    assert.ok(t.theme.customCss.includes("{") && t.theme.customCss.includes("}"));
-    // 传给前端预览/前台的代码必须已归一（去首尾空白、不超上限）
-    assert.equal(t.theme.customCss, normalizeTheme(t.theme).customCss);
-    assert.equal(t.theme.customJs, normalizeTheme(t.theme).customJs);
+    // 模板主题必须已是合法归一值（皮肤在白名单内、无自定义代码字段）
+    assert.equal(themeFingerprint(t.theme), themeFingerprint(normalizeTheme(t.theme)));
+    assert.equal(t.theme.skin, t.id, `模板 ${t.id} 的皮肤应等于模板 id`);
+    const raw = t.theme as unknown as Record<string, unknown>;
+    assert.equal(raw.customCss, undefined, "模板不应携带 CSS 源码");
+    assert.equal(raw.customJs, undefined, "模板不应携带 JS 源码");
   }
-  // 6 套模板的 CSS 源码互不相同，且合起来覆盖了卡片、标题、徽标等常见类名
-  assert.equal(new Set(DESIGN_TEMPLATES.map((t) => t.theme.customCss)).size, 6);
-  assert.equal(new Set(DESIGN_TEMPLATES.map((t) => t.theme.customJs)).size, 6);
-  const allCss = DESIGN_TEMPLATES.map((t) => t.theme.customCss).join("\n");
-  for (const sel of [".card", "section", "h2", ".badge"]) assert.ok(allCss.includes(sel), `模板 CSS 未覆盖 ${sel}`);
-  // 空白设计不预置代码
-  assert.equal(blankTemplate().theme.customCss, "");
-  assert.equal(blankTemplate().theme.customJs, "");
-  // starterById 返回的副本保留模板源码
-  // 液态玻璃模板保留半透明面板与高光描边，但不再使用 backdrop-filter（嵌套背景模糊会带来 GPU 负担与电流声）
-  const lgCss = starterById("liquid-glass")?.theme.customCss ?? "";
-  assert.ok(lgCss.includes("section") && lgCss.includes("transparent"));
-  assert.ok(!lgCss.includes("backdrop-filter"));
-  assert.ok(starterById("star-tech")?.theme.customJs.includes("padStart"));
+  // 空白设计不绑定皮肤
+  assert.equal(blankTemplate().theme.skin, "none");
+  // starterById 返回的副本保留皮肤与主题
+  assert.equal(starterById("liquid-glass")?.theme.skin, "liquid-glass");
+  assert.equal(starterById("liquid-glass")?.theme.card, "glass");
+  assert.equal(starterById("star-tech")?.theme.skin, "star-tech");
+  assert.equal(starterById("star-tech")?.theme.font, "mono");
 });
 
-test("自定义 CSS/JavaScript：归一保留与长度上限", () => {
-  const base = normalizeTheme({ preset: "custom", radius: "lg", customCss: "  .a{color:red}  ", customJs: "window.x=1" });
-  assert.equal(base.customCss, ".a{color:red}");
-  assert.equal(base.customJs, "window.x=1");
-  const long = normalizeTheme({ customCss: "x".repeat(20050), customJs: "y".repeat(10050) });
-  assert.equal(long.customCss.length, 20000);
-  assert.equal(long.customJs.length, 10000);
+test("内置皮肤：归一只认白名单，旧模板 preset 迁移到同名皮肤", () => {
+  // 非法值 / 任意代码样字符串一律回落 none
+  for (const bad of ["<script>alert(1)</script>", "none\" onload=\"x", "custom", "  ", null, undefined, 123]) {
+    assert.equal(normalizeTheme({ skin: bad as never }).skin, "none", `非法皮肤应回落 none: ${String(bad)}`);
+  }
+  // 合法皮肤保留
+  assert.equal(normalizeTheme({ skin: "forest-ink" }).skin, "forest-ink");
+  assert.equal(normalizeTheme({ skin: " STAR-TECH " }).skin, "star-tech");
+  // 历史设计：只带旧模板 preset 的配置迁移到同名皮肤；非模板 preset 仍为 none
+  assert.equal(normalizeTheme({ preset: "liquid-glass" }).skin, "liquid-glass");
+  assert.equal(normalizeTheme({ preset: "mist" }).skin, "none");
+  assert.equal(normalizeTheme({ preset: "custom" }).skin, "none");
+  // 显式 skin 优先于 preset 迁移
+  assert.equal(normalizeTheme({ preset: "liquid-glass", skin: "minimal-mono" }).skin, "minimal-mono");
+  // 历史配置里残留的 customCss / customJs 字段不再进入归一结果
+  const legacy = normalizeTheme({ customCss: ".a{color:red}", customJs: "window.x=1" } as never) as unknown as Record<string, unknown>;
+  assert.equal(legacy.customCss, undefined);
+  assert.equal(legacy.customJs, undefined);
 });
 
 test("cloneDesign 深拷贝：修改副本不影响原设计", () => {

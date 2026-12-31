@@ -849,10 +849,11 @@ public class NavConfig extends AbstractExtension {
         private String entrance = "none";
         /** 是否允许访客用右上角调色板在本机覆盖配色（保留字段兼容旧配置；现已改为始终按本机保存，不再输出到页面）。 */
         private boolean allowVisitorOverride = true;
-        /** 自定义 CSS：在页面设计「代码」中编写，前台按原样输出到 &lt;style id="nav-custom-css"&gt;。 */
-        private String customCss;
-        /** 自定义 JavaScript：在页面设计「代码」中编写，前台按原样输出到 &lt;script id="nav-custom-js"&gt;。 */
-        private String customJs;
+        /**
+         * 内置皮肤标识（服务端白名单）：none / liquid-glass / forest-ink / aurora-night / dawn-blush / minimal-mono / star-tech。
+         * 每套皮肤的表现由 nav.html 内置的静态 CSS 与固定脚本按该标识声明式生成，不接受任何外部 CSS 或脚本片段。
+         */
+        private String skin;
 
         public String getPreset() {
             return preset;
@@ -1014,20 +1015,12 @@ public class NavConfig extends AbstractExtension {
             this.allowVisitorOverride = allowVisitorOverride;
         }
 
-        public String getCustomCss() {
-            return customCss;
+        public String getSkin() {
+            return skin;
         }
 
-        public void setCustomCss(String customCss) {
-            this.customCss = customCss;
-        }
-
-        public String getCustomJs() {
-            return customJs;
-        }
-
-        public void setCustomJs(String customJs) {
-            this.customJs = customJs;
+        public void setSkin(String skin) {
+            this.skin = skin;
         }
 
         /** 深拷贝（不共享 light/dark 引用），用于把主题安全复制到提示词、草稿与响应中。 */
@@ -1053,8 +1046,7 @@ public class NavConfig extends AbstractExtension {
             t.fxIntensity = fxIntensity;
             t.entrance = entrance;
             t.allowVisitorOverride = allowVisitorOverride;
-            t.customCss = customCss;
-            t.customJs = customJs;
+            t.skin = skin;
             return t;
         }
 

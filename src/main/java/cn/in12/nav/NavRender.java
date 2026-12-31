@@ -93,8 +93,6 @@ public class NavRender {
         vars.put("__NAV_THEME_CSS__", themeCSS(settings));
         vars.put("__NAV_THEME_ATTRS__", themeAttrs(settings));
         NavConfig.Theme normTheme = NavValidator.normalizeTheme(settings.getTheme());
-        vars.put("__NAV_CUSTOM_STYLE__", customStyleHtml(normTheme));
-        vars.put("__NAV_CUSTOM_SCRIPT__", customScriptHtml(normTheme));
         vars.put("__NAV_DESIGN_DATA__", designDataJson(settings, normTheme));
         String brandHref = footerFirstUrl(settings.getFooter());
         vars.put("__NAV_BRAND_HREF__", brandHref.isEmpty() ? "" : " href=\"" + escAttr(brandHref) + "\"");
@@ -284,37 +282,8 @@ public class NavRender {
     }
 
     // ------------------------------------------------------------------
-    // 自定义 CSS / JavaScript 与访客配色数据
+    // 访客配色与内置皮肤数据
     // ------------------------------------------------------------------
-
-    /**
-     * 页面设计「代码」中填写的自定义 CSS，输出到 &lt;style id="nav-custom-css"&gt;。
-     * 转义 &lt;/style 防止提前闭合标签；内容由管理员填写，不做其它改写。
-     */
-    public static String customStyleHtml(NavConfig.Theme theme) {
-        String css = compactCode(theme == null ? null : theme.getCustomCss());
-        if (css.isEmpty()) {
-            return "";
-        }
-        String safe = css.replaceAll("(?i)</style", Matcher.quoteReplacement("<\\/style"));
-        return "<style id=\"nav-custom-css\">\n" + safe + "\n</style>";
-    }
-
-    /**
-     * 页面设计「代码」中填写的自定义 JavaScript，输出到 &lt;script id="nav-custom-js"&gt;。
-     * 用 IIFE + try/catch 隔离错误，并只在顶层窗口执行（后台预览 iframe 内不执行自定义脚本，避免同源上下文风险）。
-     */
-    public static String customScriptHtml(NavConfig.Theme theme) {
-        String js = compactCode(theme == null ? null : theme.getCustomJs());
-        if (js.isEmpty()) {
-            return "";
-        }
-        String safe = js.replaceAll("(?i)</script", Matcher.quoteReplacement("<\\/script"));
-        return "<script id=\"nav-custom-js\">\n"
-            + "(function(){'use strict';if(window.self!==window.top){return;}try{\n"
-            + safe
-            + "\n}catch(e){console.error('[nav] custom script failed',e)}})();\n</script>";
-    }
 
     /**
      * 输出给前台调色板使用的数据：站点当前主题 + 后台「页面设计」中保存的全部设计（id / 名称 / 说明 / 主题）。
@@ -346,10 +315,6 @@ public class NavRender {
         } catch (Exception e) {
             return "{\"designs\":[]}";
         }
-    }
-
-    private static String compactCode(String v) {
-        return v == null ? "" : v.trim();
     }
 
     // ------------------------------------------------------------------
@@ -908,6 +873,10 @@ public class NavRender {
         }
         if ("glass".equals(theme.getCard())) {
             b.append(" data-card=\"glass\"");
+        }
+        // 内置皮肤：只输出服务端白名单里的常量标识，页面据此启用内置的静态 CSS 与固定脚本
+        if (!NavValidator.THEME_DEFAULT_SKIN.equals(theme.getSkin())) {
+            b.append(" data-skin=\"").append(theme.getSkin()).append("\"");
         }
         return b.toString();
     }

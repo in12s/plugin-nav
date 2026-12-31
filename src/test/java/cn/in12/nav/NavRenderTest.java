@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -320,11 +323,10 @@ class NavRenderTest {
     }
 
     @Test
-    void rendersCustomCssJsAndDesignDataSafely() {
+    void rendersWhitelistedSkinAndDesignDataWithoutAnyScriptChannel() {
         NavConfig.Spec spec = NavValidator.defaultSpec();
         NavConfig.Theme t = NavValidator.defaultTheme();
-        t.setCustomCss("  .brand-name{color:red}</style><script>alert(1)</script>  ");
-        t.setCustomJs("  console.log('</script><b>x</b>')  ");
+        t.setSkin("star-tech");
         spec.getSettings().setTheme(t);
 
         NavConfig.Design d = new NavConfig.Design();
@@ -336,11 +338,15 @@ class NavRenderTest {
 
         String html = render.renderPage(spec);
         assertFalse(html.contains("__NAV_"), "仍有未替换的占位符");
-        assertTrue(html.contains("<style id=\"nav-custom-css\">"));
-        assertTrue(html.contains("<\\/style><script>alert(1)"), "CSS 中的 </style 需转义");
-        assertFalse(html.contains("</style><script>alert(1)"));
-        assertTrue(html.contains("<script id=\"nav-custom-js\">"));
-        assertTrue(html.contains("<\\/script><b>x</b>"), "JS 中的 </script 需转义");
+        // 公开页面不再存在任何由配置拼接的样式/脚本块
+        assertFalse(html.contains("nav-custom-css"));
+        assertFalse(html.contains("nav-custom-js"));
+        assertFalse(html.contains("__NAV_CUSTOM"));
+        assertFalse(html.contains("customCss"));
+        assertFalse(html.contains("customJs"));
+        // 内置皮肤只输出白名单标识，静态样式与固定脚本写在模板自身
+        assertTrue(html.contains("data-skin=\"star-tech\""), "应输出 data-skin 标识");
+        assertTrue(html.contains("html[data-skin=\"star-tech\"]"), "模板应内置 star-tech 静态样式");
         assertTrue(html.contains("id=\"navDesignData\""));
         assertTrue(html.contains("d-demo"));
         assertTrue(html.contains("\\u003c/script>"), "JSON 中的 < 需转义为 \\u003c");
@@ -348,37 +354,81 @@ class NavRenderTest {
     }
 
     @Test
-    void customCssAndJsAreTrimmedLimitedAndCompared() {
-        NavConfig.Theme a = NavValidator.defaultTheme();
-        a.setCustomCss("  .x{color:red}  ");
-        a.setCustomJs(null);
-        NavConfig.Theme n = NavValidator.normalizeTheme(a);
-        assertEquals(".x{color:red}", n.getCustomCss());
-        assertEquals("", n.getCustomJs());
+    void skinIsWhitelistedMigratedFromLegacyPresetAndCompared() {
+        // 非法皮肤一律回落默认 none
+        NavConfig.Theme bad = NavValidator.defaultTheme();
+        bad.setSkin("<script>alert(1)</script>");
+        assertEquals("none", NavValidator.normalizeTheme(bad).getSkin());
 
-        NavConfig.Theme longCss = NavValidator.defaultTheme();
-        longCss.setCustomCss("a".repeat(NavValidator.MAX_CUSTOM_CSS + 50));
-        longCss.setCustomJs("b".repeat(NavValidator.MAX_CUSTOM_JS + 50));
-        NavConfig.Theme lim = NavValidator.normalizeTheme(longCss);
-        assertEquals(NavValidator.MAX_CUSTOM_CSS, lim.getCustomCss().length());
-        assertEquals(NavValidator.MAX_CUSTOM_JS, lim.getCustomJs().length());
+        // 合法皮肤大小写与空白归一
+        NavConfig.Theme ok = NavValidator.defaultTheme();
+        ok.setSkin("  STAR-TECH  ");
+        assertEquals("star-tech", NavValidator.normalizeTheme(ok).getSkin());
 
-        // 自定义代码不同则不再视为同一主题（「使用中」关联会清除）
+        // 旧设计只带模板 preset（未写 skin）→ 迁移到同名皮肤；非模板 preset 不迁移
+        NavConfig.Theme legacy = new NavConfig.Theme();
+        legacy.setPreset("liquid-glass");
+        assertEquals("liquid-glass", NavValidator.normalizeTheme(legacy).getSkin());
+
+        NavConfig.Theme mist = new NavConfig.Theme();
+        mist.setPreset("mist");
+        assertEquals("none", NavValidator.normalizeTheme(mist).getSkin());
+
+        // 显式 skin 优先于 preset
+        NavConfig.Theme explicit = new NavConfig.Theme();
+        explicit.setPreset("mist");
+        explicit.setSkin("aurora-night");
+        assertEquals("aurora-night", NavValidator.normalizeTheme(explicit).getSkin());
+
+        // 皮肤不同则不再视为同一主题（「使用中」关联会清除）
         NavConfig.Spec spec = NavValidator.defaultSpec();
         NavConfig.Theme base = NavValidator.defaultTheme();
-        base.setCustomCss(".a{}");
+        base.setSkin("forest-ink");
         spec.getSettings().setTheme(base.copy());
-        spec.getSettings().setActiveDesignId("d-code");
+        spec.getSettings().setActiveDesignId("d-skin");
         NavConfig.Design d = new NavConfig.Design();
-        d.setId("d-code");
-        d.setName("代码");
+        d.setId("d-skin");
+        d.setName("皮肤");
         d.setTheme(base.copy());
         spec.getSettings().setDesigns(new ArrayList<>(List.of(d)));
         NavValidator.normalize(spec);
-        assertEquals("d-code", spec.getSettings().getActiveDesignId());
-        spec.getSettings().getTheme().setCustomCss(".b{}");
+        assertEquals("d-skin", spec.getSettings().getActiveDesignId());
+        spec.getSettings().getTheme().setSkin("dawn-blush");
         NavValidator.normalize(spec);
         assertEquals(null, spec.getSettings().getActiveDesignId());
+    }
+
+    @Test
+    void legacyCustomCodeFieldsAreDroppedOnSave() throws Exception {
+        // 模拟旧客户端仍在 settings.theme 里提交 customCss / customJs：宽容反序列化后不保留、不落库、不进入页面
+        ObjectMapper mapper = new ObjectMapper();
+        ObjectNode root = (ObjectNode) mapper.readTree(mapper.writeValueAsString(NavValidator.defaultSpec()));
+        ObjectNode settings = (ObjectNode) root.get("settings");
+        ObjectNode theme;
+        if (settings.get("theme") instanceof ObjectNode t) {
+            theme = t;
+        } else {
+            theme = settings.putObject("theme");
+        }
+        theme.put("customCss", ".secret-css-token{display:none}");
+        theme.put("customJs", "window.__secret_js_token__=1");
+        theme.put("skin", "star-tech");
+        ObjectMapper lenient = new ObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        NavConfig.Spec spec = lenient.treeToValue(root, NavConfig.Spec.class);
+        NavValidator.normalize(spec);
+
+        String saved = mapper.writeValueAsString(spec);
+        assertFalse(saved.contains("customCss"));
+        assertFalse(saved.contains("customJs"));
+        assertFalse(saved.contains("secret-css-token"));
+        assertFalse(saved.contains("secret_js_token"));
+
+        String html = render.renderPage(spec);
+        assertFalse(html.contains("secret-css-token"), "CSS 不应进入页面");
+        assertFalse(html.contains("secret_js_token"), "JS 不应进入页面");
+        assertFalse(html.contains("nav-custom-css"));
+        assertFalse(html.contains("nav-custom-js"));
+        assertTrue(html.contains("data-skin=\"star-tech\""), "只保留白名单内的皮肤标识");
     }
 
     @Test

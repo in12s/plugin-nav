@@ -34,9 +34,16 @@ public final class NavValidator {
     static final int MAX_SITE_OVERRIDES = 200;
     /** 单个分组自定义条目顺序最多记录的 url 数量。 */
     static final int MAX_SITE_ITEM_ORDER = 50;
-    /** 自定义 CSS / JavaScript 的最大字符数（超出部分截断，避免配置体积失控）。 */
-    static final int MAX_CUSTOM_CSS = 20_000;
-    static final int MAX_CUSTOM_JS = 10_000;
+    /**
+     * 内置皮肤白名单。皮肤只声明「用哪套内置表现」，前台由 nav.html 内置的静态 CSS 与固定脚本渲染，
+     * 不接受任何外部 CSS / JavaScript 片段（历史上的 customCss / customJs 字段已彻底移除）。
+     */
+    static final Set<String> THEME_SKINS = Set.of(
+        "none", "liquid-glass", "forest-ink", "aurora-night", "dawn-blush", "minimal-mono", "star-tech");
+    /** 旧版 6 套预制模板的 preset id，用于把历史配置迁移到等价的内置皮肤。 */
+    private static final Set<String> LEGACY_SKIN_PRESETS = Set.of(
+        "liquid-glass", "forest-ink", "aurora-night", "dawn-blush", "minimal-mono", "star-tech");
+    public static final String THEME_DEFAULT_SKIN = "none";
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Pattern HEX_COLOR = Pattern.compile("^#[0-9a-fA-F]{6}$");
@@ -340,18 +347,13 @@ public final class NavValidator {
         t.setSpeed(oneOf(t.getSpeed(), THEME_SPEEDS, THEME_DEFAULT_SPEED));
         t.setFxIntensity(oneOf(t.getFxIntensity(), THEME_FX_INTENSITIES, THEME_DEFAULT_FX_INTENSITY));
         t.setEntrance(oneOf(t.getEntrance(), THEME_ENTRANCES, THEME_DEFAULT_ENTRANCE));
-        t.setCustomCss(limitCode(t.getCustomCss(), MAX_CUSTOM_CSS));
-        t.setCustomJs(limitCode(t.getCustomJs(), MAX_CUSTOM_JS));
-        return t;
-    }
-
-    /** 自定义代码归一：null 视为空串，去首尾空白，超长截断。 */
-    static String limitCode(String v, int max) {
-        String s = v == null ? "" : v.trim();
-        if (s.length() > max) {
-            s = s.substring(0, max);
+        // 内置皮肤：只接受白名单标识；历史设计若只带旧模板 preset（未显式写 skin），迁移到同名皮肤
+        String skin = trim(t.getSkin()).toLowerCase(Locale.ROOT);
+        if (!THEME_SKINS.contains(skin)) {
+            skin = LEGACY_SKIN_PRESETS.contains(t.getPreset()) ? t.getPreset() : THEME_DEFAULT_SKIN;
         }
-        return s;
+        t.setSkin(skin);
+        return t;
     }
 
     /** 返回一份默认主题（与前台默认晨雾蓝一致）。 */
@@ -445,8 +447,7 @@ public final class NavValidator {
             && Objects.equals(a.getInteractive(), b.getInteractive())
             && Objects.equals(a.getSpeed(), b.getSpeed())
             && a.isAllowVisitorOverride() == b.isAllowVisitorOverride()
-            && Objects.equals(limitCode(a.getCustomCss(), MAX_CUSTOM_CSS), limitCode(b.getCustomCss(), MAX_CUSTOM_CSS))
-            && Objects.equals(limitCode(a.getCustomJs(), MAX_CUSTOM_JS), limitCode(b.getCustomJs(), MAX_CUSTOM_JS));
+            && Objects.equals(a.getSkin(), b.getSkin());
     }
 
     private static boolean sameColors(NavConfig.ThemeColors a, NavConfig.ThemeColors b) {

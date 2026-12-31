@@ -136,8 +136,7 @@ final class NavAiThemePrompts {
     }
 
     /**
-     * 当前主题 JSON：先移除 customCss / customJs 正文（不把管理员手写代码发给第三方模型，也避免提示注入与上下文膨胀），
-     * 仅保留字段结构供模型参考。
+     * 当前主题 JSON：skin 只输出白名单内的标识（不是则清空），不向模型暴露任何可执行内容。
      */
     static String themeJson(NavConfig.Theme theme) {
         if (theme == null) {
@@ -145,8 +144,9 @@ final class NavAiThemePrompts {
         }
         try {
             NavConfig.Theme safe = theme.copy();
-            safe.setCustomCss(null);
-            safe.setCustomJs(null);
+            if (!NavValidator.THEME_SKINS.contains(safe.getSkin())) {
+                safe.setSkin(null);
+            }
             return JSON.writeValueAsString(safe);
         } catch (Exception e) {
             return "{}";
