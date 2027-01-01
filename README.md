@@ -23,7 +23,7 @@
   <a href="https://github.com/in12s/plugin-nav/releases"><img src="docs/assets/release.svg" alt="Release: v1.0.0"></a>
   <img src="docs/assets/halo.svg" alt="Compatibility: Halo 2.28+">
   <img src="docs/assets/java.svg" alt="Runtime: Java 21">
-  <img src="docs/assets/tests.svg" alt="Tests: Java 157, UI 68">
+  <img src="docs/assets/tests.svg" alt="Tests: Java 163, UI 69">
   <a href="LICENSE"><img src="docs/assets/license.svg" alt="License: GPL-3.0"></a>
 </p>
 
@@ -32,7 +32,7 @@
 | 支柱 | 本仓库包含的内容 |
 | --- | --- |
 | **常规导航** | 分类胶囊 + 单分类聚焦列表，预置 8 个分类、95 个站点、4 个搜索引擎；站点行内改名/改链接、图标地址/本地图片/首字徽标/底色，编辑态支持勾选、按点击顺序排序、复制、移动、禁用、启用、删除。 |
-| **站内内容导航** | 默认开启，实时聚合本站已发布且公开的文章、独立页面、分类与标签为分组；可按类开关、改分组标题与二级地址与条数，支持自定义分组（最多 12 个）与手动条目、逐条隐藏/置顶/改名/改链接、按点击顺序保存排序。 |
+| **站内内容导航** | 默认开启，实时聚合本站已发布且公开的文章、独立页面、分类与标签为分组；可按类开关、改分组标题与二级地址与条数，支持自定义分组（最多 12 个）与手动条目、逐条隐藏/置顶/改名/改链接、按点击顺序保存排序；支持「博客站点地址」基址，留空默认取导航站主域名（`nav.liix.cn` → `liix.cn`）再拼接条目路径。 |
 | **页面设计与设计工作室** | 后台保存多套设计（16:10 缩略图，编辑/启用/复制/删除），从 6 套预制模板（液态玻璃 / 森林墨绿 / 极光夜色 / 晨光渐变 / 极简黑白 / 星点科技）或空白设计开始；工作室分 AI / 布局 / 效果 / 样式 / 配置，右侧电脑/平板/手机三端实时预览与弹窗放大预览。 |
 | **AI（可选）** | 安装官方插件 AI Foundation（`>=1.4.0 & <2.0.0`）并配置默认语言模型后，可按提示词生成站点草稿（分类 + 站点）或调整页面样式；AI 只输出白名单样式字段与结构化草稿，不编写 CSS 与脚本。 |
 
@@ -52,13 +52,14 @@
 
 - **内容自动进导航**：直接读取本站已发布且公开的内容生成分组——最新文章（置顶优先、按发布时间倒序，链接取 `Post.status.permalink`，兜底 `/archives/<name>`）、独立页面（`SinglePage.status.permalink`，兜底 `/pages/<name>`）、内容分类（`priority` 升序、跳过「不在列表显示」，兜底 `/categories/<name>`）、内容标签（按文章数降序，兜底 `/tags/<name>`）。
 - **与站点同步**：新发文章、改分类、加标签后刷新 `/nav` 即生效；删除或设为私有的内容自动消失，无需二次维护链接清单。聚合结果缓存 15 秒，保存配置立即失效。
+- **链接基址（博客站点地址）**：导航站与博客站域名通常分开（如导航 `nav.liix.cn`、博客 `liix.cn`），只拼接导航页地址会 404。后台「配置 → 站内内容导航 → 博客站点地址」可填博客地址（`http://` 或 `https://` 域名，可省略协议默认补 `https://`，最多 300 字符；去路径/查询/片段、去默认端口、主机小写、拒绝用户名密码与危险字符，仅取 authority）；留空时默认取当前导航站主域名：`nav.liix.cn` → `liix.cn`、`a.b.example.com.cn` → `example.com.cn`（`com.cn`/`net.cn`/`org.cn`/`gov.cn`/`edu.cn`/`ac.cn`、`com.hk` 等、`co.jp`/`ne.jp`/`co.uk`/`com.au`/`co.kr`/`com.sg`/`com.br`/`com.mx`/`com.tr`/`com.ru`/`co.in`/`co.nz`/`co.za`/`co.id` 等二级后缀保留后三段），`localhost`/IPv4/IPv6 原样、非默认端口保留。拼接时对已是 `http(s)://` 的绝对链接（含卡片覆盖链接）保持原样；`overrides` 与 `itemOrders` 仍以原始相对路径为键，后台条目面板占位符实时显示拼接后的跳转地址。站内卡片若为跨站绝对链接，输出 `target="_blank" rel="noopener noreferrer"`；导出 HTML 同样按基址拼接。
 - **细粒度配置**：站内导航可整体或逐类开关；每类可改分组标题（≤20 字）、二级地址与条数（1~50，默认 12/12/12/20）；四个默认分组胶囊在非编辑态即开关（关闭态虚线边框 + 降透明度）。
 - **编辑能力**：编辑态可拖拽排序、改标题/地址/条数；自定义分组（最多 12 个）与手动条目（最多 50 条）；「更多设置」内逐条隐藏、置顶（强制置顶 / 强制不置顶 / 跟随默认）、改名、改链接、恢复默认并刷新条目；批量栏提供全选 / 保存排序 / 复制 / 移动 / 禁用 / 启用 / 删除（自动聚合条目不可删除，只能禁用）。
 
 ### 页面设计与设计工作室
 
 - **设计管理**：「页面设计」标签页保存多套设计（最多 20 个，`id` `^[a-z0-9-]{1,32}$`，名称 1~40 字，描述 ≤120 字），启用 / 复制 / 删除后立即保存，无底部保存栏。
-- **设计工作室**：按 AI / 布局 / 效果 / 样式 / 配置分区编辑，右侧三端实时预览与弹窗放大预览；支持 `Ctrl+S`、离开确认、409 冲突重新加载；≤1024px 菜单移到顶部横排、预览在面板下方。
+- **设计工作室**：按 AI / 布局 / 效果 / 样式 / 配置分区编辑，右侧三端实时预览与弹窗放大预览；支持 `Ctrl+S`、离开确认、409 冲突重新加载；≤1024px 菜单移到顶部横排、预览在面板下方。AI 站点设计点「应用到站点」后自动保存并刷新预览（无需再点顶部「保存」，Toast 提示「已应用到站点并保存」）；「撤销上次应用到站点」同样自动保存，保存失败时改动保留在本地草稿可重新保存。
 - **外观参数**：12 种背景特效、8 种交互样式、3 档动画速度、3 档效果强度、4 种入场动效，玻璃卡片、圆角、密度、列数、最大宽度、字体、配色、深浅模式，以及启用动效、减弱动态效果、显示搜索框开关；`reduceMotion` 开启时前台停止动效与背景模糊。
 - **主题只暴露白名单参数**：服务端把 18 个样式字段输出为 `:root` 与 `[data-theme="dark"]` CSS 变量，非法值回落默认而不报错；工作室不提供任何代码编辑，主题中也不存在自定义 CSS / JavaScript 字段——6 套预制模板的专属外观改由内置皮肤标识 `skin`（服务端白名单 `none` 或 6 个模板 id）声明式驱动，页面只按标识启用 `nav.html` 自带的静态样式与固定脚本，不接受任何外部样式或脚本片段。
 
@@ -140,14 +141,14 @@ settings.siteContent:
   pagesEnabled, pagesTitle, pagesPath, maxPages,
   categoriesEnabled, categoriesTitle, categoriesPath, maxCategories,
   tagsEnabled, tagsTitle, tagsPath, maxTags,
-  customGroups[], overrides[], groupOrder[], itemOrders{}
+  siteBaseUrl, customGroups[], overrides[], groupOrder[], itemOrders{}
 settings.theme:  见「数据模型」
 settings.designs: [{ id, name, description, theme, updatedAt }]
 settings.activeDesignId
 groups: [{ id, name, disabled, items: [{ id, name, url, icon, iconHost, tint, letterColor, initial, disabled }] }]
 ```
 
-- `settings.siteContent` 默认 `enabled: true`、四类均开启，标题默认「最新文章」「独立页面」「内容分类」「内容标签」，条数默认 12/12/12/20（1~50）。
+- `settings.siteContent` 默认 `enabled: true`、四类均开启，标题默认「最新文章」「独立页面」「内容分类」「内容标签」，条数默认 12/12/12/20（1~50）；`siteBaseUrl` 默认 `""`（留空取导航站主域名）。
 - 预置数据：`src/main/resources/extensions/nav-config.yaml`（8 个常用分类、95 个站点、4 个搜索引擎，`faviconEnabled: false`、`engineFaviconEnabled: false`）。
 
 </details>
@@ -159,8 +160,8 @@ groups: [{ id, name, disabled, items: [{ id, name, url, icon, iconHost, tint, le
 ```bash
 cd plugin-nav
 ./gradlew build          # Windows: gradlew.bat build
-./gradlew test           # Java 单元测试（16 个测试类 / 157 项）
-cd ui && node --test tests/*.test.ts   # UI 单元测试（7 个文件 / 68 项）
+./gradlew test           # Java 单元测试（16 个测试类 / 163 项）
+cd ui && node --test tests/*.test.ts   # UI 单元测试（7 个文件 / 69 项）
 ./gradlew haloServer     # 需要本地 Docker，自动起 Halo 联调
 ```
 
@@ -243,7 +244,7 @@ metadata.name: default
 spec:
   settings:
     title, footer, logo, showClock, iconMode, faviconEnabled, engineFaviconEnabled, engines[]
-    siteContent: { enabled, postsEnabled, postsTitle, postsPath, maxPosts, pagesEnabled, pagesTitle, pagesPath, maxPages,
+    siteContent: { enabled, siteBaseUrl, postsEnabled, postsTitle, postsPath, maxPosts, pagesEnabled, pagesTitle, pagesPath, maxPages,
                    categoriesEnabled, categoriesTitle, categoriesPath, maxCategories, tagsEnabled, tagsTitle, tagsPath, maxTags,
                    customGroups[], overrides[], groupOrder[], itemOrders{} }
     theme: { preset, defaultMode, light:{accent,bgTop,bgBottom}, dark:{accent,bgTop,bgBottom},
@@ -256,7 +257,7 @@ spec:
   updatedAt, rev
 ```
 
-- `settings.siteContent`：站内内容导航配置，默认 `enabled: true`、四类均开启，标题默认「最新文章」「独立页面」「内容分类」「内容标签」，条数默认 12/12/12/20（1~50）。
+- `settings.siteContent`：站内内容导航配置，默认 `enabled: true`、四类均开启，标题默认「最新文章」「独立页面」「内容分类」「内容标签」，条数默认 12/12/12/20（1~50）；`siteBaseUrl` 为站内条目链接基址（`http://`/`https://` 域名，≤300 字符，留空取导航站主域名，如 `nav.liix.cn` → `liix.cn`）。
 - `settings.theme`：主题外观。`preset`（`^[a-z0-9-]{1,32}$`）、`defaultMode`（`system|light|dark`）、`light`/`dark`（各 `accent`/`bgTop`/`bgBottom`，`#rrggbb`）、`radius`（`none|sm|md|lg`）、`card`（`soft|outline|solid|ghost|glass`）、`density`（`compact|normal|cozy`）、`columns`（`0|4|5|6`，`0`=宽屏 5 列自动）、`maxWidth`（`960|1120|1280|1440`）、`background`（`gradient|plain|grid|dots`）、`font`（`system|serif|round|mono`）、`motion` / `showSearch`（默认 `true`；`showSearch` 仅保留兼容，界面已不提供开关）、`reduceMotion`（默认 `false`，为 `true` 时 `<html>` 输出 `data-reduce-motion="on"` 并停用背景模糊与滤镜）、`effectBg`（`none|mesh|bokeh|vignette|flow|blobs|aurora|particles|laser|gridpulse|scan|meteor`）、`interactive`（`none|lift|spotlight|glow|sheen|borderflow|tilt|neon`）、`speed`（`slow|normal|fast`）、`fxIntensity`（`subtle|normal|bold`）、`entrance`（`none|fade|rise|stagger`）、`skin`（内置皮肤标识，白名单 `none|liquid-glass|forest-ink|aurora-night|dawn-blush|minimal-mono|star-tech`，非法值回落 `none`，旧设计只带模板 `preset` 时自动迁移到同名皮肤）；`allowVisitorOverride` 仅为旧配置兼容保留。旧配置 `theme == null` 与默认外观等价。
 - `settings.designs` / `settings.activeDesignId`：页面设计列表（最多 20 个；`id` 为 `^[a-z0-9-]{1,32}$`，`name` 1~40 字、`description` ≤120 字）与「使用中」设计 id；`activeDesignId` 只在指向存在的设计且其主题与 `settings.theme` 一致时保留。
 - 站内分组**不写入** `groups`，每次渲染 `/nav` 时由 `NavSiteContentService` 实时聚合（聚合结果缓存 15 秒，保存配置即失效）。
@@ -274,8 +275,8 @@ spec:
 | `src/main/resources/web/nav.html` | 前台导航页模板（含主题/布局/搜索/模式切换/访客调色板脚本与样式） |
 | `src/main/resources/extensions` | 预置 `nav-config.yaml` 与角色模板 `role-template.yaml` |
 | `src/main/resources/logo.png`、`logo-128.png` | 插件 Logo（512px）与前台页面图标/默认 Logo（128px） |
-| `src/test/java/cn/in12/nav` | 16 个测试类 / 157 项（渲染、路由、站内内容、Console API、角色模板、设计、主题、插件与 AI） |
-| `ui/` | Console 原生插件页面（Vue 3 + `@halo-dev/components`）：管理页、设计工作室、配置/站点/设计标签页、AI 面板与工具函数、68 项 Node 单测 |
+| `src/test/java/cn/in12/nav` | 16 个测试类 / 163 项（渲染、路由、站内内容、Console API、角色模板、设计、主题、插件与 AI） |
+| `ui/` | Console 原生插件页面（Vue 3 + `@halo-dev/components`）：管理页、设计工作室、配置/站点/设计标签页、AI 面板与工具函数、69 项 Node 单测 |
 | `docs/` | `MANUAL-TEST.md` 人工测试与审查记录、`screenshots/` 核心界面截图（10 张，真实 Halo 2.28.0 界面）、`assets/` 本 README 的徽章与 wordmark |
 
 <details>
@@ -319,7 +320,7 @@ src/styles/console.css
 src/api/nav.ts            # Console API 封装（state / html / site-groups / ai / ai-theme / ai-models）
 src/utils/                # nav.ts / siteNav.ts / theme.ts / themeAi.ts / designs.ts / aiModel.ts / file.ts（图片压缩）
 src/types/
-tests/                    # Node 内置测试（7 个文件 / 68 项：nav-utils / site-nav / theme / theme-ai / designs / ai-model / file）
+tests/                    # Node 内置测试（7 个文件 / 69 项：nav-utils / site-nav / theme / theme-ai / designs / ai-model / file）
 ```
 
 </details>
@@ -330,8 +331,8 @@ tests/                    # Node 内置测试（7 个文件 / 68 项：nav-utils
 git clone https://github.com/in12s/plugin-nav.git
 cd plugin-nav
 ./gradlew build          # Windows: gradlew.bat build
-./gradlew test           # 16 个测试类 / 157 项
-cd ui && node --test tests/*.test.ts   # 7 个文件 / 68 项
+./gradlew test           # 16 个测试类 / 163 项
+cd ui && node --test tests/*.test.ts   # 7 个文件 / 69 项
 ```
 
 ## 界面截图
@@ -411,7 +412,7 @@ cd ui && node --test tests/*.test.ts   # 7 个文件 / 68 项
 
 - 目标 Halo：`2.28+`（Java 21）；本地在 Halo 2.28.0 + H2 上实测通过。
 - 预置的 8 个分类、95 个站点只是示例数据，首次初始化后可在后台删除或替换。
-- 设计工作室 AI 分区、AI 生成样式均为**可选功能**：需安装官方插件 AI Foundation（`>=1.4.0 & <2.0.0`）并配置支持结构化输出的语言模型作为默认语言模型；未安装或未配置时 AI 分区给出明确引导，其余功能完全不受影响。AI 调用产生的费用由管理员在 AI Foundation 中配置的模型供应商按其计费规则向管理员收取，本插件不收费、不代收；不使用 AI 功能可直接不安装 AI Foundation 或不在 AI 分区发起生成（本插件无订阅、无激活码）；AI 生成的内容（分类、站点、主题样式）未经人工逐项校验，不代表开发者推荐；主题改动只作用于当前草稿、不点保存不生效，可随时撤销，应用到站点前请管理员自行确认。
+- 设计工作室 AI 分区、AI 生成样式均为**可选功能**：需安装官方插件 AI Foundation（`>=1.4.0 & <2.0.0`）并配置支持结构化输出的语言模型作为默认语言模型；未安装或未配置时 AI 分区给出明确引导，其余功能完全不受影响。AI 调用产生的费用由管理员在 AI Foundation 中配置的模型供应商按其计费规则向管理员收取，本插件不收费、不代收；不使用 AI 功能可直接不安装 AI Foundation 或不在 AI 分区发起生成（本插件无订阅、无激活码）；AI 生成的内容（分类、站点、主题样式）未经人工逐项校验，不代表开发者推荐；主题改动只作用于当前草稿、不点保存不生效，可随时撤销；站点设计结果在点「应用到站点」后自动保存并刷新预览，应用前请管理员自行确认。
 - 6 套预制模板（液态玻璃 / 森林墨绿 / 极光夜色 / 晨光渐变 / 极简黑白 / 星点科技）的专属外观由服务端白名单的**内置皮肤标识** `skin` 声明式驱动：保存的只是模板 id（如 `star-tech`），页面据此启用 `nav.html` 自带的静态 CSS 与固定脚本（`html[data-skin="..."]` 规则下的层叠、衬线标题、极光描边、时段氛围、键盘焦点、终端光标等），配置与请求中不携带也不接受任何 CSS / JavaScript 源码；历史设计里残留的 `customCss` / `customJs` 字段会被忽略并丢弃。后台预览与正式导航页使用同一份内置样式，AI 不会读取或改写皮肤标识。
 - 默认 Logo 使用与页面同目录的 `logo.png`（由页内脚本按当前访问路径推导），因此根部署、子路径部署与反向代理到独立域名均可显示；如自定义了 Logo，则直接使用你填写的地址。
 - 截图与演示均来自真实 Halo 2.28.0 + 预置示例数据（8 个分类、95 个公开常用站点），站点只显示名称首字徽标，不展示任何第三方网站图标；AI 结果截图来自 AI Foundation 真实调用本地配置的模型。

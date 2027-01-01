@@ -66,6 +66,7 @@ export const ACCEPTED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "i
 
 export const SITE_CONTENT_DEFAULTS: NavSiteContent = {
   enabled: true,
+  siteBaseUrl: "",
   postsEnabled: true,
   maxPosts: 12,
   postsTitle: "最新文章",
@@ -259,6 +260,173 @@ export function sitePathError(v: unknown): string {
   return "";
 }
 
+/* ---------------- 站内内容链接基址（博客站点地址） ---------------- */
+
+/** 博客站点地址最大长度（与后端 MAX_SITE_BASE_URL 一致）。 */
+export const MAX_SITE_BASE_URL = 300;
+/** 常见二级公共后缀：这些后缀下主域名保留三段（例如 liix.com.cn / example.co.jp）。 */
+const SECOND_LEVEL_SUFFIXES = new Set([
+  "com.cn", "net.cn", "org.cn", "gov.cn", "edu.cn", "ac.cn",
+  "com.hk", "net.hk", "org.hk", "edu.hk", "gov.hk",
+  "com.tw", "net.tw", "org.tw", "edu.tw", "gov.tw",
+  "com.mo", "net.mo", "org.mo", "edu.mo", "gov.mo",
+  "co.jp", "ne.jp", "or.jp", "ac.jp", "go.jp",
+  "co.uk", "org.uk", "ac.uk", "gov.uk",
+  "com.au", "net.au", "org.au", "edu.au", "gov.au",
+  "co.kr", "or.kr", "ac.kr", "go.kr",
+  "com.sg", "net.sg", "org.sg", "edu.sg", "gov.sg",
+  "com.br", "net.br", "org.br", "com.mx", "com.tr", "com.ru", "com.ua", "co.in", "co.nz", "co.za", "co.id",
+]);
+const SITE_HOST_RE = /^[a-z0-9._\-]+$/;
+const SITE_BASE_URL_ERROR = "博客站点地址不合法（仅支持 http:// 或 https:// 域名，例如 https://liix.cn）";
+const SITE_BASE_RAW_ERROR = /[\s\u0000-\u001f\u007f"'<>\\`]/;
+
+/**
+ * 取主机名的主域名：IPv4 / localhost / IPv6 原样返回；一般域名保留后两段（nav.liix.cn → liix.cn），
+ * 命中常见二级公共后缀时保留后三段（blog.liix.com.cn → liix.com.cn）。与后端 NavValidator.mainDomain 一致。
+ */
+export function mainDomainOf(host: string): string {
+  const h = String(host ?? "").trim().toLowerCase();
+  if (!h || h.startsWith("[") || h.includes(":") || h === "localhost") return h;
+  const parts = h.split(".");
+  if (parts.length <= 2) return h;
+  const ipv4 = parts.length === 4 && parts.every((p) => /^\d{1,3}$/.test(p));
+  if (ipv4) return h;
+  const lastTwo = `${parts[parts.length - 2]}.${parts[parts.length - 1]}`;
+  if (SECOND_LEVEL_SUFFIXES.has(lastTwo) && parts.length >= 3) {
+    return `${parts[parts.length - 3]}.${lastTwo}`;
+  }
+  return lastTwo;
+}
+
+/**
+ * 解析博客站点地址：返回规范化结果或错误文案。
+ * 允许省略协议（默认补 https://）；只接受 http/https 域名，统一整理为 `scheme://host[:port]`
+ * （小写、去路径 / 查询 / 末尾斜杠、去默认端口、拒绝用户名密码）。
+ */
+export function parseSiteBaseUrl(v: unknown): { ok: boolean; base: string; error: string } {
+  const raw = String(v ?? "").trim();
+  if (!raw) return { ok: true, base: "", error: "" };
+  const fail = (error: string) => ({ ok: false, base: raw, error });
+  if (raw.length > MAX_SITE_BASE_URL) {
+    return fail(`博客站点地址过长（最多 ${MAX_SITE_BASE_URL} 个字符）`);
+  }
+  if (SITE_BASE_RAW_ERROR.test(raw)) return fail(SITE_BASE_URL_ERROR);
+  const lower = raw.toLowerCase();
+  let u = raw;
+  if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
+    if (raw.includes("://")) return fail(SITE_BASE_URL_ERROR);
+    u = `https://${raw}`;
+  }
+  const idx = u.indexOf("://");
+  const scheme = u.slice(0, idx).toLowerCase();
+  if (scheme !== "http" && scheme !== "https") return fail(SITE_BASE_URL_ERROR);
+  let rest = u.slice(idx + 3);
+  const cut = rest.search(/[/?#]/);
+  if (cut >= 0) rest = rest.slice(0, cut);
+  if (rest.includes("@")) return fail("博客站点地址不合法（不能包含用户名或密码）");
+  let host = rest;
+  let portText = "";
+  if (host.startsWith("[")) {
+    const end = host.indexOf("]");
+    if (end > 0 && end + 1 < host.length && host[end + 1] === ":") {
+      portText = host.slice(end + 2);
+    }
+    host = end > 0 ? host.slice(0, end + 1) : host;
+  } else {
+    const colon = host.lastIndexOf(":");
+    if (colon > 0 && host.indexOf(":") === colon) {
+      portText = host.slice(colon + 1);
+      host = host.slice(0, colon);
+    }
+  }
+  host = host.toLowerCase();
+  if (
+    !host ||
+    !SITE_HOST_RE.test(host) ||
+    host.startsWith(".") ||
+    host.startsWith("-") ||
+    host.endsWith(".") ||
+    host.endsWith("-")
+  ) {
+    return fail(SITE_BASE_URL_ERROR);
+  }
+  let port = -1;
+  if (portText) {
+    if (!/^\d+$/.test(portText)) return fail(SITE_BASE_URL_ERROR);
+    port = Number(portText);
+    if (port < 1 || port > 65535) return fail(SITE_BASE_URL_ERROR);
+  }
+  const defaultPort = port < 0 || (scheme === "http" && port === 80) || (scheme === "https" && port === 443);
+  return { ok: true, base: `${scheme}://${host}${defaultPort ? "" : `:${port}`}`, error: "" };
+}
+
+/** 博客站点地址归一键：空值返回空串；合法值返回规范化基址；非法值原样保留，交给校验报错。 */
+export function normalizeSiteBaseUrl(v: unknown): string {
+  return parseSiteBaseUrl(v).base;
+}
+
+/** 博客站点地址校验：返回中文错误，通过时返回空串（与后端 NavValidator.siteBaseUrl 一致）。 */
+export function siteBaseUrlError(v: unknown): string {
+  return parseSiteBaseUrl(v).error;
+}
+
+/**
+ * 默认博客站点基址：由导航站访问地址推导，只保留主域名（nav.liix.cn → liix.cn），
+ * 保留显式非默认端口；IP、localhost 原样保留。与后端 NavValidator.defaultSiteBase 一致。
+ */
+export function defaultSiteBaseOf(scheme: string, hostHeader: string): string {
+  let s = String(scheme ?? "").trim().toLowerCase();
+  if (s !== "http" && s !== "https") s = "https";
+  let h = String(hostHeader ?? "").trim();
+  if (!h) return "";
+  const at = h.lastIndexOf("@");
+  if (at >= 0) h = h.slice(at + 1);
+  let host = h;
+  let port = -1;
+  if (host.startsWith("[")) {
+    const end = host.indexOf("]");
+    if (end > 0 && end + 1 < host.length && host[end + 1] === ":") port = Number(host.slice(end + 2)) || -1;
+    if (end > 0) host = host.slice(0, end + 1);
+  } else {
+    const colon = host.lastIndexOf(":");
+    if (colon > 0 && host.indexOf(":") === colon) {
+      port = /^\d+$/.test(host.slice(colon + 1)) ? Number(host.slice(colon + 1)) : -1;
+      host = host.slice(0, colon);
+    }
+  }
+  host = host.toLowerCase();
+  if (!host || !/^[a-z0-9._\-\[\]:]+$/.test(host)) return "";
+  const main = mainDomainOf(host);
+  const validPort = port > 0 && port <= 65535 ? port : -1;
+  const defaultPort = validPort < 0 || (s === "http" && validPort === 80) || (s === "https" && validPort === 443);
+  return `${s}://${main}${defaultPort ? "" : `:${validPort}`}`;
+}
+
+/** 当前导航站地址推导出的默认博客站点基址（仅浏览器端可用，SSR/Node 下返回空串）。 */
+export function defaultSiteBaseFromLocation(): string {
+  if (typeof window === "undefined" || !window.location) return "";
+  const { protocol, host } = window.location;
+  return defaultSiteBaseOf(protocol.replace(/:$/, ""), host);
+}
+
+/**
+ * 把站内自动条目的链接拼接到基址上（与后端 NavSiteContentService.joinBase 一致）：
+ * 基址为空时原样返回；条目已是绝对地址时保持原样；相对路径与基址拼接为绝对地址。
+ */
+export function resolveSiteLink(base: string, url: string): string {
+  const b = String(base ?? "").trim().replace(/\/+$/, "");
+  const u = String(url ?? "").trim();
+  if (!b) return u;
+  if (/^https?:\/\//i.test(u)) return u;
+  let path = u;
+  const m = /^https?:\/\/[^/?#]*(.*)$/i.exec(u);
+  if (m) path = m[1] || "";
+  path = path.replace(/[?#].*$/, "");
+  if (!path) return b;
+  return b + (path.startsWith("/") ? path : `/${path}`);
+}
+
 /** 补齐站内内容导航缺省字段（旧配置没有 siteContent 时也安全）。 */
 export function normalizeSiteContent(raw: Partial<NavSiteContent> | null | undefined): NavSiteContent {
   const src = (raw ?? {}) as Partial<NavSiteContent> & Record<string, unknown>;
@@ -366,6 +534,7 @@ export function normalizeSiteContent(raw: Partial<NavSiteContent> | null | undef
 
   return {
     enabled: bool(src.enabled, SITE_CONTENT_DEFAULTS.enabled),
+    siteBaseUrl: normalizeSiteBaseUrl(src.siteBaseUrl),
     postsEnabled: bool(src.postsEnabled, SITE_CONTENT_DEFAULTS.postsEnabled),
     maxPosts: count(src.maxPosts, SITE_CONTENT_DEFAULTS.maxPosts),
     postsTitle: title(src.postsTitle, SITE_CONTENT_DEFAULTS.postsTitle),
@@ -633,6 +802,8 @@ export function validateSpec(spec: NavSpec): string {
     seenDesignIds.add(d.id);
   }
   const sc = s.siteContent;
+  const baseErr = siteBaseUrlError(sc.siteBaseUrl);
+  if (baseErr) return baseErr;
   if (sc.enabled) {
     const titles: Array<[string, string]> = [
       [sc.postsTitle, "最新文章"],

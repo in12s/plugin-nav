@@ -28,8 +28,13 @@ import {
   engineErrors,
   firstEngineError,
   isEngineOn,
+  MAX_SITE_BASE_URL,
+  defaultSiteBaseFromLocation,
   newId,
   normalizeSitePath,
+  parseSiteBaseUrl,
+  resolveSiteLink,
+  siteBaseUrlError,
   sitePathError,
   validUrl,
 } from "@/utils/nav";
@@ -316,6 +321,28 @@ function addEngine() {
 
 const siteEditing = ref(false);
 const siteListEl = ref<HTMLElement | null>(null);
+/** 站内内容链接基址（博客站点地址）输入值：与 settings.siteContent.siteBaseUrl 双向同步。 */
+const siteBaseInput = computed({
+  get: () => String(sc.value.siteBaseUrl ?? ""),
+  set: (v: string) => {
+    sc.value.siteBaseUrl = v;
+    markDirty();
+  },
+});
+const siteBaseError = computed(() => siteBaseUrlError(sc.value.siteBaseUrl));
+/** 留空时的默认基址（由当前导航站地址推导，只保留主域名，如 nav.liix.cn → liix.cn）。 */
+const siteBaseDefault = computed(() => defaultSiteBaseFromLocation());
+const siteBasePlaceholder = computed(() => siteBaseDefault.value || "https://liix.cn");
+/** 条目面板里自动条目实际跳转地址的预览基址：显式填写优先，留空取默认主域名。 */
+const sitePreviewBase = computed(() => {
+  const parsed = parseSiteBaseUrl(sc.value.siteBaseUrl);
+  return parsed.ok && parsed.base ? parsed.base : siteBaseDefault.value;
+});
+/** 自动条目「默认链接」的占位符：显示拼接后的实际跳转地址，便于核对基址是否正确。 */
+function autoLinkHint(item: NavSiteAdminItem): string {
+  const link = resolveSiteLink(sitePreviewBase.value, item.url);
+  return link === item.url ? item.url : `${link}（原始路径 ${item.url}）`;
+}
 /** 正在拖拽排序的分组 key 与落点提示。 */
 const siteDragKey = ref<string | null>(null);
 const siteDrop = ref<{ key: string; after: boolean } | null>(null);
@@ -348,6 +375,10 @@ const scEnabled = computed({
 });
 
 const siteChips = computed<SiteGroupChip[]>(() => siteGroupChips(sc.value));
+
+function onSiteBaseInput(event: Event) {
+  siteBaseInput.value = (event.target as HTMLInputElement).value;
+}
 
 function siteAdminOf(key: string): NavSiteAdminGroup | null {
   return siteAdminMap.value[key] ?? null;
@@ -1356,6 +1387,40 @@ watch(
         <VSwitch v-model="scEnabled" aria-label="启用站内内容导航" />
       </div>
 
+      <!-- 博客站点地址：站内内容链接的基址（导航站与博客站域名分开时使用） -->
+      <div class="nav-sc-baseurl">
+        <label class="nav-label" for="nav-sc-baseurl-input">博客站点地址</label>
+        <div class="nav-sc-baseurl-row">
+          <input
+            id="nav-sc-baseurl-input"
+            class="nav-input nav-sc-baseurl-input"
+            :class="{ 'is-invalid': !!siteBaseError }"
+            type="text"
+            :value="siteBaseInput"
+            :maxlength="MAX_SITE_BASE_URL"
+            :disabled="!sc.enabled"
+            :placeholder="siteBasePlaceholder"
+            spellcheck="false"
+            autocomplete="off"
+            aria-label="博客站点地址"
+            @input="onSiteBaseInput"
+          />
+          <button
+            v-if="siteBaseDefault && siteBaseInput"
+            type="button"
+            class="nav-ai-linkbtn"
+            title="清空后恢复默认：使用当前导航站主域名"
+            @click="siteBaseInput = ''"
+          >
+            恢复默认
+          </button>
+        </div>
+        <p v-if="siteBaseError" class="nav-sc-rowmsg">{{ siteBaseError }}</p>
+        <p v-else class="nav-hint">
+          站内导航条目的跳转基址：留空时默认使用导航站主域名（{{ siteBaseDefault || "当前访问域名只保留主域名" }}），再将文章、页面、分类与标签的路径拼接其后；导航站与博客站域名不同时请填写博客地址（如 https://liix.cn）。
+        </p>
+      </div>
+
       <!-- 分组胶囊：与搜索引擎一样点击即开关（选中 = 开启，未选 = 关闭）；关闭时胶囊呈灰色 -->
       <div class="nav-sc-chips" :class="{ 'is-off': !sc.enabled }" role="group" aria-label="站内导航分组开关">
         <button
@@ -1652,7 +1717,8 @@ watch(
                         class="nav-input nav-sc-itemlink"
                         type="text"
                         :value="itemOverrideValue(row.auto!, 'link')"
-                        :placeholder="row.auto!.url"
+                        :placeholder="autoLinkHint(row.auto!)"
+                        :title="autoLinkHint(row.auto!)"
                         spellcheck="false"
                         :aria-label="`${row.auto!.name}显示链接`"
                         @input="onItemOverrideInput(row.auto!, 'link', $event)"

@@ -137,6 +137,26 @@ test("validateSpec 镜像站内导航校验（路径、重复、自定义分组�
   const base = baseSpec();
   assert.equal(validateSpec(base), "");
 
+  const withBase = (siteBaseUrl: string) => ({
+    ...base,
+    settings: { ...base.settings, siteContent: { ...base.settings.siteContent, siteBaseUrl } },
+  });
+  assert.equal(validateSpec(withBase("")), "");
+  assert.equal(validateSpec(withBase("liix.cn")), "");
+  assert.equal(validateSpec(withBase("https://liix.cn/blog/")), "");
+  assert.match(validateSpec(withBase("ftp://liix.cn")), /博客站点地址不合法/);
+  assert.match(validateSpec(withBase("javascript:alert(1)")), /博客站点地址不合法/);
+  assert.match(validateSpec(withBase("https://liix.cn/a b")), /博客站点地址不合法/);
+  // 站内导航关闭时也应校验已填写的地址（避免保存后残留非法值）
+  const offBad = {
+    ...base,
+    settings: {
+      ...base.settings,
+      siteContent: { ...base.settings.siteContent, enabled: false, siteBaseUrl: "ftp://liix.cn" },
+    },
+  };
+  assert.match(validateSpec(offBad), /博客站点地址不合法/);
+
   const badPath = { ...base, settings: { ...base.settings, siteContent: { ...base.settings.siteContent, postsPath: "/Bad Path/" } } };
   assert.match(validateSpec(badPath), /二级地址「\/Bad Path\/」不合法/);
 

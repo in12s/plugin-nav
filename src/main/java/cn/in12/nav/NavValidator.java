@@ -34,6 +34,8 @@ public final class NavValidator {
     static final int MAX_SITE_OVERRIDES = 200;
     /** 单个分组自定义条目顺序最多记录的 url 数量。 */
     static final int MAX_SITE_ITEM_ORDER = 50;
+    static final int MAX_SITE_BASE_URL = 300;
+    private static final Pattern SITE_HOST_RE = Pattern.compile("^[a-z0-9._\\-\\[\\]:]+$");
     /**
      * 内置皮肤白名单。皮肤只声明「用哪套内置表现」，前台由 nav.html 内置的静态 CSS 与固定脚本渲染，
      * 不接受任何外部 CSS / JavaScript 片段（历史上的 customCss / customJs 字段已彻底移除）。
@@ -494,6 +496,7 @@ public final class NavValidator {
         c.setMaxPages(siteMax(c.getMaxPages(), 12));
         c.setMaxCategories(siteMax(c.getMaxCategories(), 12));
         c.setMaxTags(siteMax(c.getMaxTags(), 20));
+        c.setSiteBaseUrl(siteBaseUrl(c.getSiteBaseUrl()));
         c.setPostsPath(sitePath(c.getPostsPath(), "/archives/"));
         c.setPagesPath(sitePath(c.getPagesPath(), "/pages/"));
         c.setCategoriesPath(sitePath(c.getCategoriesPath(), "/categories/"));
@@ -696,6 +699,200 @@ public final class NavValidator {
             throw new NavValidationException("站内内容分组二级地址「" + raw + "」不合法，只能包含小写字母、数字、- 与 _，并以 / 开头和结尾");
         }
         return p;
+    }
+
+    /**
+     * 博客站点地址（站内内容链接的基址）：留空返回空串（使用导航站主域名兜底）；
+     * 非空时只接受 http/https 域名，统一整理为 {@code scheme://host[:port]}（小写、去路径 / 查询 / 末尾斜杠、去默认端口）。
+     */
+    static String siteBaseUrl(String v) {
+        String raw = trim(v);
+        if (raw.isEmpty()) {
+            return "";
+        }
+        if (raw.length() > MAX_SITE_BASE_URL) {
+            throw new NavValidationException("博客站点地址过长（最多 " + MAX_SITE_BASE_URL + " 个字符）");
+        }
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (Character.isWhitespace(c) || Character.isISOControl(c) || "\"'<>\\`".indexOf(c) >= 0) {
+                throw new NavValidationException("博客站点地址不合法（仅支持 http:// 或 https:// 域名，例如 https://liix.cn）");
+            }
+        }
+        String lower = raw.toLowerCase(Locale.ROOT);
+        String scheme;
+        String rest;
+        if (lower.startsWith("http://")) {
+            scheme = "http";
+            rest = raw.substring(7);
+        } else if (lower.startsWith("https://")) {
+            scheme = "https";
+            rest = raw.substring(8);
+        } else {
+            if (raw.contains("://")) {
+                throw new NavValidationException(SITE_BASE_URL_ERROR);
+            }
+            scheme = "https";
+            rest = raw;
+        }
+        // 只取 authority（主机[:端口]），忽略路径 / 查询 / 片段
+        int cut = -1;
+        for (char c : new char[] {'/', '?', '#'}) {
+            int idx = rest.indexOf(c);
+            if (idx >= 0 && (cut < 0 || idx < cut)) {
+                cut = idx;
+            }
+        }
+        String authority = cut >= 0 ? rest.substring(0, cut) : rest;
+        if (authority.isEmpty() || authority.indexOf('@') >= 0) {
+            throw new NavValidationException(authority.indexOf('@') >= 0
+                ? "博客站点地址不合法（不能包含用户名或密码）" : SITE_BASE_URL_ERROR);
+        }
+        String host;
+        int port = -1;
+        if (authority.startsWith("[")) {
+            int end = authority.indexOf(']');
+            if (end < 0) {
+                throw new NavValidationException(SITE_BASE_URL_ERROR);
+            }
+            host = authority.substring(0, end + 1);
+            String after = authority.substring(end + 1);
+            if (!after.isEmpty()) {
+                if (!after.startsWith(":")) {
+                    throw new NavValidationException(SITE_BASE_URL_ERROR);
+                }
+                port = parsePortStrict(after.substring(1));
+            }
+        } else {
+            int colon = authority.lastIndexOf(':');
+            if (colon >= 0) {
+                if (authority.indexOf(':') != colon) {
+                    throw new NavValidationException(SITE_BASE_URL_ERROR);
+                }
+                host = authority.substring(0, colon);
+                port = parsePortStrict(authority.substring(colon + 1));
+            } else {
+                host = authority;
+            }
+        }
+        host = host.toLowerCase(Locale.ROOT);
+        if (!SITE_HOST_RE.matcher(host).matches() || host.startsWith(".") || host.startsWith("-")
+            || host.endsWith(".") || host.endsWith("-")) {
+            throw new NavValidationException(SITE_BASE_URL_ERROR);
+        }
+        boolean defaultPort = port < 0
+            || ("http".equals(scheme) && port == 80)
+            || ("https".equals(scheme) && port == 443);
+        return scheme + "://" + host + (defaultPort ? "" : ":" + port);
+    }
+
+    private static final String SITE_BASE_URL_ERROR = "博客站点地址不合法（仅支持 http:// 或 https:// 域名，例如 https://liix.cn）";
+
+    /** 严格解析端口：只允许 1~65535 的纯数字，其它一律视为非法地址（返回 -2 交由调用方抛错）。 */
+    private static int parsePortStrict(String raw) {
+        if (raw == null || raw.isEmpty() || raw.length() > 5 || !raw.chars().allMatch(Character::isDigit)) {
+            throw new NavValidationException(SITE_BASE_URL_ERROR);
+        }
+        int p = Integer.parseInt(raw);
+        if (p < 1 || p > 65535) {
+            throw new NavValidationException(SITE_BASE_URL_ERROR);
+        }
+        return p;
+    }
+
+    /**
+     * 默认博客站点基址：由导航站访问地址推导，只保留主域名（例如 nav.liix.cn → liix.cn），
+     * 保留显式非默认端口；IP、localhost 原样保留。host 为空时返回空串。
+     */
+    static String defaultSiteBase(String scheme, String hostHeader) {
+        String s = trim(scheme).toLowerCase(Locale.ROOT);
+        if (!"http".equals(s) && !"https".equals(s)) {
+            s = "https";
+        }
+        String h = trim(hostHeader);
+        if (h.isEmpty()) {
+            return "";
+        }
+        int at = h.lastIndexOf('@');
+        if (at >= 0) {
+            h = h.substring(at + 1);
+        }
+        String host = h;
+        int port = -1;
+        if (host.startsWith("[")) {
+            int end = host.indexOf(']');
+            if (end > 0 && end + 1 < host.length() && host.charAt(end + 1) == ':') {
+                port = parsePort(host.substring(end + 2));
+            }
+            if (end > 0) {
+                host = host.substring(0, end + 1);
+            }
+        } else {
+            int colon = host.lastIndexOf(':');
+            if (colon > 0 && host.indexOf(':') == colon) {
+                port = parsePort(host.substring(colon + 1));
+                host = host.substring(0, colon);
+            }
+        }
+        host = host.toLowerCase(Locale.ROOT);
+        if (!SITE_HOST_RE.matcher(host).matches()) {
+            return "";
+        }
+        String main = mainDomain(host);
+        boolean defaultPort = port < 0
+            || ("http".equals(s) && port == 80)
+            || ("https".equals(s) && port == 443);
+        return s + "://" + main + (defaultPort ? "" : ":" + port);
+    }
+
+    private static int parsePort(String raw) {
+        try {
+            int p = Integer.parseInt(raw);
+            return p > 0 && p <= 65535 ? p : -1;
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    /** 常见二级公共后缀：这些后缀下需要保留三段（例如 liix.com.cn / example.co.jp）。 */
+    private static final Set<String> SECOND_LEVEL_SUFFIXES = Set.of(
+        "com.cn", "net.cn", "org.cn", "gov.cn", "edu.cn", "ac.cn",
+        "com.hk", "net.hk", "org.hk", "edu.hk", "gov.hk",
+        "com.tw", "net.tw", "org.tw", "edu.tw", "gov.tw",
+        "com.mo", "net.mo", "org.mo", "edu.mo", "gov.mo",
+        "co.jp", "ne.jp", "or.jp", "ac.jp", "go.jp",
+        "co.uk", "org.uk", "ac.uk", "gov.uk",
+        "com.au", "net.au", "org.au", "edu.au", "gov.au",
+        "co.kr", "or.kr", "ac.kr", "go.kr",
+        "com.sg", "net.sg", "org.sg", "edu.sg", "gov.sg",
+        "com.br", "net.br", "org.br", "com.mx", "com.tr", "com.ru", "com.ua", "co.in", "co.nz", "co.za", "co.id"
+    );
+
+    /**
+     * 取主机名的主域名：IPv4 / IPv6 / localhost 原样返回；一般域名保留后两段（nav.liix.cn → liix.cn），
+     * 命中常见二级公共后缀时保留后三段（blog.liix.com.cn → liix.com.cn）。
+     */
+    static String mainDomain(String host) {
+        String h = trim(host).toLowerCase(Locale.ROOT);
+        if (h.isEmpty() || h.startsWith("[") || h.contains(":") || h.equals("localhost")) {
+            return h;
+        }
+        String[] parts = h.split("\\.");
+        if (parts.length <= 2) {
+            return h;
+        }
+        // 纯 IPv4：各段均为数字
+        boolean ipv4 = parts.length == 4 && java.util.Arrays.stream(parts).allMatch(p -> p.matches("\\d{1,3}"));
+        if (ipv4) {
+            return h;
+        }
+        if (parts.length >= 3) {
+            String lastTwo = parts[parts.length - 2] + "." + parts[parts.length - 1];
+            if (SECOND_LEVEL_SUFFIXES.contains(lastTwo)) {
+                return parts[parts.length - 3] + "." + lastTwo;
+            }
+        }
+        return parts[parts.length - 2] + "." + parts[parts.length - 1];
     }
 
     private static String siteTitle(String v, String fallback) {

@@ -92,6 +92,50 @@ class NavPageRouterTest {
     }
 
     @Test
+    void publicPageJoinsSiteContentLinksWithMainDomainOfHostByDefault() {
+        ReactiveExtensionClient client = mock(ReactiveExtensionClient.class);
+        NavConfig cfg = new NavConfig();
+        NavConfig.Spec spec = NavValidator.defaultSpec();
+        cfg.setSpec(spec);
+        when(client.fetch(NavConfig.class, NavConfigService.CONFIG_NAME)).thenReturn(Mono.just(cfg));
+        Post post = new Post();
+        run.halo.app.extension.Metadata meta = new run.halo.app.extension.Metadata();
+        meta.setName("hello");
+        post.setMetadata(meta);
+        Post.PostSpec ps = new Post.PostSpec();
+        ps.setTitle("你好世界");
+        ps.setPublishTime(java.time.Instant.parse("2026-01-01T00:00:00Z"));
+        post.setSpec(ps);
+        Post.PostStatus st = new Post.PostStatus();
+        st.setPermalink("/archives/hello");
+        post.setStatus(st);
+        when(client.listAll(org.mockito.ArgumentMatchers.eq(Post.class), any(), any())).thenReturn(Flux.just(post));
+        when(client.listAll(org.mockito.ArgumentMatchers.eq(SinglePage.class), any(), any())).thenReturn(Flux.empty());
+        when(client.listAll(org.mockito.ArgumentMatchers.eq(Category.class), any(), any())).thenReturn(Flux.empty());
+        when(client.listAll(org.mockito.ArgumentMatchers.eq(Tag.class), any(), any())).thenReturn(Flux.empty());
+        WebTestClient web = WebTestClient.bindToRouterFunction(router(client).navPageRoutes()).build();
+
+        // 默认基址 = 导航站主域名（nav.liix.cn → liix.cn），再拼接文章路径
+        web.get().uri(NavRender.PUBLIC_PATH).header("Host", "nav.liix.cn")
+            .header("X-Forwarded-Proto", "https")
+            .exchange()
+            .expectStatus().isOk()
+            .expectBody(String.class)
+            .value(html -> {
+                assertTrue(html.contains("href=\"https://liix.cn/archives/hello\""), html);
+                assertTrue(html.contains("target=\"_blank\" rel=\"noopener noreferrer\" data-search="), html);
+            });
+
+        // 后台配置的博客站点地址优先于默认主域名
+        cfg.getSpec().getSettings().getSiteContent().setSiteBaseUrl("https://blog.liix.cn");
+        web.get().uri(NavRender.PUBLIC_PATH).header("Host", "nav.liix.cn")
+            .exchange()
+            .expectStatus().isOk()
+            .expectBody(String.class)
+            .value(html -> assertTrue(html.contains("href=\"https://blog.liix.cn/archives/hello\""), html));
+    }
+
+    @Test
     void builtinLogoIsServedWithLongCache() {
         WebTestClient web = WebTestClient.bindToRouterFunction(router(mock(ReactiveExtensionClient.class)).navPageRoutes()).build();
         web.get().uri(NavRender.LOGO_PATH)

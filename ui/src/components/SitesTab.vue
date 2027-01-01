@@ -647,55 +647,6 @@ function letterColorValue(item: NavItem): string {
     @drop="onDrop"
     @dragend="endDrag"
   >
-    <!-- 分类批量操作条：编辑分类时固定在分类条最上方 -->
-    <div v-if="groupEditMode" class="nav-batchbar nav-batchbar--top">
-      <label class="nav-check">
-        <NavTriCheckbox
-          :model-value="allGroupsChecked"
-          :indeterminate="someGroupsChecked"
-          aria-label="全选分类"
-          @update:model-value="toggleAllGroups"
-        />
-        全选分类
-      </label>
-      <span class="nav-batch-count" title="按勾选点击的先后顺序记录">已选 {{ selectedGroups.length }} 项（按点击顺序）</span>
-      <div class="nav-batchbar-acts">
-        <VButton
-          size="sm"
-          :disabled="selectedGroups.length < 2"
-          title="按点击选择的先后顺序排列选中的分类（排在最前，其余保持原顺序）"
-          @click="applyGroupSort"
-        >
-          保存排序
-        </VButton>
-        <VButton
-          size="sm"
-          :disabled="!selectedGroups.length"
-          title="禁用选中的分类（前台不显示）"
-          @click="setSelectedGroupsDisabled(false)"
-        >
-          禁用
-        </VButton>
-        <VButton
-          size="sm"
-          :disabled="!selectedGroups.length"
-          title="启用选中的分类"
-          @click="setSelectedGroupsDisabled(true)"
-        >
-          启用
-        </VButton>
-        <VButton
-          size="sm"
-          type="danger"
-          :disabled="!selectedGroups.length"
-          title="删除选中的分类及其全部站点"
-          @click="deleteSelectedGroups"
-        >
-          删除
-        </VButton>
-      </div>
-    </div>
-
     <!-- 分类条：桌面端胶囊可换行；窄屏收进一个分类选择框，点击展开全部导航分类；分类编辑模式用带复选框的胶囊条 -->
     <div class="nav-catbar" :class="{ 'is-group-edit': groupEditMode }">
       <div class="nav-pills" role="tablist" aria-label="站点分类">
@@ -790,6 +741,55 @@ function letterColorValue(item: NavItem): string {
         >
           <template #icon><NavIcon :name="groupEditMode ? 'check' : 'edit'" /></template>
           {{ groupEditMode ? "完成" : "编辑" }}
+        </VButton>
+      </div>
+    </div>
+
+    <!-- 分类批量操作条：编辑分类时放在分类条下方（「新建分类」「编辑」按钮位置保持不变） -->
+    <div v-if="groupEditMode" class="nav-batchbar nav-batchbar--top nav-batchbar--under">
+      <label class="nav-check">
+        <NavTriCheckbox
+          :model-value="allGroupsChecked"
+          :indeterminate="someGroupsChecked"
+          aria-label="全选分类"
+          @update:model-value="toggleAllGroups"
+        />
+        全选分类
+      </label>
+      <span class="nav-batch-count" title="按勾选点击的先后顺序记录">已选 {{ selectedGroups.length }} 项（按点击顺序）</span>
+      <div class="nav-batchbar-acts">
+        <VButton
+          size="sm"
+          :disabled="selectedGroups.length < 2"
+          title="按点击选择的先后顺序排列选中的分类（排在最前，其余保持原顺序）"
+          @click="applyGroupSort"
+        >
+          保存排序
+        </VButton>
+        <VButton
+          size="sm"
+          :disabled="!selectedGroups.length"
+          title="禁用选中的分类（前台不显示）"
+          @click="setSelectedGroupsDisabled(false)"
+        >
+          禁用
+        </VButton>
+        <VButton
+          size="sm"
+          :disabled="!selectedGroups.length"
+          title="启用选中的分类"
+          @click="setSelectedGroupsDisabled(true)"
+        >
+          启用
+        </VButton>
+        <VButton
+          size="sm"
+          type="danger"
+          :disabled="!selectedGroups.length"
+          title="删除选中的分类及其全部站点"
+          @click="deleteSelectedGroups"
+        >
+          删除
         </VButton>
       </div>
     </div>

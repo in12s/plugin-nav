@@ -52,10 +52,11 @@ public class NavPageRouter {
     }
 
     private Mono<ServerResponse> publicPage(ServerRequest request) {
+        String fallbackBase = defaultBase(request);
         return service
             .getConfig()
             .flatMap(cfg -> siteContent
-                .load(cfg.getSpec().getSettings().getSiteContent())
+                .load(cfg.getSpec().getSettings().getSiteContent(), fallbackBase)
                 .map(groups -> render.renderPage(cfg.getSpec(), groups)))
             .flatMap(html -> {
                 // 每次渲染都带内容 ETag：浏览器缓存后用 If-None-Match 复验，未变化时返回 304（不重下整页），
@@ -79,6 +80,29 @@ public class NavPageRouter {
             .onErrorResume(e -> ServerResponse.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .contentType(TEXT_PLAIN_UTF8)
                 .bodyValue("页面渲染失败"));
+    }
+
+    /**
+     * 站内内容链接的默认基址：由请求地址推导，只保留导航站主域名（nav.liix.cn → liix.cn）；
+     * 反向代理下优先读取 X-Forwarded-Proto / X-Forwarded-Host。
+     */
+    static String defaultBase(ServerRequest request) {
+        String scheme = request.headers().firstHeader("X-Forwarded-Proto");
+        String host = request.headers().firstHeader("X-Forwarded-Host");
+        if (host == null || host.isBlank()) {
+            host = request.headers().firstHeader(HttpHeaders.HOST);
+        }
+        if (scheme != null && scheme.contains(",")) {
+            scheme = scheme.split(",")[0];
+        }
+        if (host != null && host.contains(",")) {
+            host = host.split(",")[0];
+        }
+        if (scheme == null || scheme.isBlank()) {
+            // 没有反向代理头时使用请求自身协议（本地 http 调试、直连部署）；仍缺失时再回退 https
+            scheme = request.uri().getScheme();
+        }
+        return NavValidator.defaultSiteBase(scheme, host);
     }
 
     /** 弱 ETag：页面内容摘要（SHA-256 前 16 字节的十六进制），避免对大字符串直接比对。 */

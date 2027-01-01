@@ -3,7 +3,8 @@
  * 页面设计工作室（独立路由页）：
  * 左侧竖向菜单「AI / 布局 / 效果 / 样式 / 配置」，中间为当前分区的编辑面板，右侧为实时预览（可切换电脑端 / 平板端 / 手机端）。
  * AI 分区默认「页面设计」（AI 调整页面样式），可切换到「站点设计」（AI 生成分类与站点草稿，应用到本地站点）。
- * 改动只进入本地草稿并立即刷新预览；点顶部「保存」写入页面设计与站点草稿，「保存并启用」同时应用到站点前台主题。
+ * 改动只进入本地草稿并立即刷新预览；点顶部「保存」写入页面设计与站点草稿，「保存并启用」同时应用到站点前台主题；
+ * AI 站点设计「应用到站点」与「撤销上次应用到站点」会立即自动保存并刷新预览，无需再点顶部「保存」。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
@@ -211,32 +212,40 @@ function applyThemeFromAi(next: NavTheme) {
   draft.theme = normalizeTheme(JSON.parse(JSON.stringify(next)) as Partial<NavTheme>);
 }
 
-/** AI 站点设计：记录应用前的站点分组（供撤销），再把结果写入本地站点草稿。 */
+/**
+ * AI 站点设计：记录应用前的站点分组（供撤销），再把结果写入站点草稿并立即自动保存，
+ * 保存成功后刷新右侧预览（无需再点顶部「保存」）。
+ */
 function onSiteAiApply(groups: NavGroup[]) {
   if (!spec.value) return;
   siteUndo.value = JSON.parse(JSON.stringify(spec.value.groups)) as NavGroup[];
   spec.value.groups = groups;
+  void autoSave("已应用到站点并保存");
 }
 
 function undoAiApply() {
   if (!spec.value || !siteUndo.value) return;
   spec.value.groups = siteUndo.value;
   siteUndo.value = null;
-  Toast.success("已撤销上次应用到站点的改动（仍需保存才会生效）");
+  void autoSave("已撤销应用到站点的改动并保存");
 }
 
-/** 开关类控件切换后直接保存（无需再点顶部「保存」）；保存中再次切换会在完成后补存。 */
+/** 开关类控件与 AI 站点应用后直接保存（无需再点顶部「保存」）；保存中再次触发会在完成后补存。 */
 let autoSaveQueued = false;
-async function autoSave() {
+let autoSaveText: string | undefined;
+async function autoSave(okText?: string) {
   if (!spec.value || notFound.value) return;
   if (saving.value) {
     autoSaveQueued = true;
+    if (okText) autoSaveText = okText;
     return;
   }
-  await save(false);
+  await persist(false, okText);
   if (autoSaveQueued) {
     autoSaveQueued = false;
-    if (dirty.value) void autoSave();
+    const pendingText = autoSaveText;
+    autoSaveText = undefined;
+    if (dirty.value) void autoSave(pendingText);
   }
 }
 
@@ -274,11 +283,16 @@ function handleSaveError(error: unknown) {
 }
 
 async function save(enable: boolean) {
-  if (!spec.value || saving.value) return;
+  await persist(enable);
+}
+
+/** 保存当前设计草稿；okText 可覆盖成功提示（AI 站点应用 / 撤销时使用），失败时由 handleSaveError 提示。 */
+async function persist(enable: boolean, okText?: string): Promise<boolean> {
+  if (!spec.value || saving.value) return false;
   const metaError = validateDesignMeta(draft.name, draft.description);
   if (metaError) {
     Toast.error(metaError);
-    return;
+    return false;
   }
   saving.value = true;
   try {
@@ -305,7 +319,7 @@ async function save(enable: boolean) {
     } else {
       if (next.settings.designs.length >= MAX_DESIGNS) {
         Toast.error(`页面设计最多 ${MAX_DESIGNS} 个`);
-        return;
+        return false;
       }
       next.settings.designs.push(entry);
     }
@@ -318,7 +332,7 @@ async function save(enable: boolean) {
     const invalid = validateSpec(next);
     if (invalid) {
       Toast.error(invalid);
-      return;
+      return false;
     }
     const groupsBefore = JSON.stringify(spec.value.groups);
     const res = await saveState(next);
@@ -331,13 +345,15 @@ async function save(enable: boolean) {
       snapshot.value = draftFingerprint.value;
       snapshotGroups.value = groupsKey.value;
     }
-    Toast.success(enable ? "已保存并启用" : "已保存");
+    Toast.success(okText ?? (enable ? "已保存并启用" : "已保存"));
     if (JSON.stringify(res.state.groups) !== groupsBefore) refreshPreview();
     if (typeof route.params.id !== "string" || route.params.id !== id) {
       await router.replace({ name: "NavDesignEdit", params: { id } });
     }
+    return true;
   } catch (error) {
     handleSaveError(error);
+    return false;
   } finally {
     saving.value = false;
   }
@@ -686,7 +702,8 @@ onBeforeUnmount(() => {
                 <SiteAiPanel
                   v-if="aiTarget === 'site'"
                   :spec="spec"
-                  save-tip="顶部「保存」"
+                  save-tip="自动保存"
+                  :saving="saving"
                   :can-undo="!!siteUndo"
                   @apply="onSiteAiApply"
                   @undo="undoAiApply"

@@ -2,8 +2,8 @@
 /**
  * 「AI 站点设计」面板（页面设计工作室 AI 分区 →「站点设计」）：
  * 与「AI 生成样式」共用 AI 设计工作台布局（非对话式）：2 列灵感卡 → 进度条 → 结果卡（需求回执 + 草稿板）；底部为生成选项与指令输入面板。
- * 提示词 → AI 返回「分类 + 站点」草稿 → 可勾选、编辑分类名称、调整应用方式后「应用到站点」，由父级写入本地站点草稿并标脏；
- * 点顶部「保存」才会写入数据库。生成中切到其它分区不会中断（状态在 stores/ai.ts）。
+ * 提示词 → AI 返回「分类 + 站点」草稿 → 可勾选、编辑分类名称、调整应用方式后「应用到站点」，由父级写入站点草稿并立即自动保存与刷新预览
+ * （无需再点顶部「保存」）；保存失败时改动保留在本地草稿，可再点顶部「保存」重试。生成中切到其它分区不会中断（状态在 stores/ai.ts）。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { Dialog, Toast, VAlert, VButton, VLoading } from "@halo-dev/components";
@@ -34,8 +34,8 @@ import AiModelSelect from "./AiModelSelect.vue";
 import NavIcon from "./NavIcon.vue";
 import NavTriCheckbox from "./NavTriCheckbox.vue";
 
-const props = defineProps<{ spec: NavSpec; saveTip?: string; canUndo?: boolean }>();
-const saveTipText = computed(() => props.saveTip || "顶部「保存」");
+const props = defineProps<{ spec: NavSpec; saveTip?: string; canUndo?: boolean; saving?: boolean }>();
+const saveTipText = computed(() => props.saveTip || "自动保存");
 const emit = defineEmits<{
   (e: "apply", groups: NavGroup[]): void;
   (e: "undo"): void;
@@ -329,7 +329,7 @@ function apply() {
     if (result.summary.renamedGroups.length) {
       parts.push(`同名分类已改名为「${result.summary.renamedGroups.join("、")}」`);
     }
-    Toast.success(`已应用到站点草稿（${parts.join("，") || "无变化"}），请点击${saveTipText.value}生效`);
+    Toast.success(`已应用到站点（${parts.join("，") || "无变化"}），正在${saveTipText.value}并刷新预览`);
   };
 
   if (aiState.mode === "replace") {
@@ -339,7 +339,7 @@ function apply() {
     const newItems = selectedItems.value;
     Dialog.warning({
       title: "替换全部分类",
-      description: `将用草稿中已勾选的 ${newGroups} 个分类 / ${newItems} 个站点替换现有的 ${oldGroups} 个分类 / ${oldItems} 个站点。应用后尚未保存，可撤销或点${saveTipText.value}生效。`,
+      description: `将用草稿中已勾选的 ${newGroups} 个分类 / ${newItems} 个站点替换现有的 ${oldGroups} 个分类 / ${oldItems} 个站点。应用后会立即${saveTipText.value}并刷新预览，可撤销。`,
       confirmType: "danger",
       confirmText: "替换",
       cancelText: "取消",
@@ -497,11 +497,12 @@ const usageText = computed(() => {
                     <VButton
                       size="sm"
                       type="primary"
-                      :disabled="aiState.generating || selectedItems === 0"
+                      :loading="!!props.saving"
+                      :disabled="aiState.generating || selectedItems === 0 || !!props.saving"
                       @click="apply"
                     >
                       <template #icon><NavIcon name="check" /></template>
-                      应用到站点
+                      {{ props.saving ? "保存中…" : "应用到站点" }}
                     </VButton>
                   </div>
 
@@ -619,7 +620,7 @@ const usageText = computed(() => {
                     v-if="canUndo"
                     type="button"
                     class="nav-ai-linkbtn"
-                    :disabled="aiState.generating"
+                    :disabled="aiState.generating || !!props.saving"
                     @click="undoApply"
                   >
                     <NavIcon name="refresh" />
@@ -733,7 +734,7 @@ const usageText = computed(() => {
                 @keydown="onPromptKeydown"
               ></textarea>
               <div class="nav-ai-composerbar">
-                <span class="nav-ai-composerhint">AI 只生成草稿，应用到站点后才写入</span>
+                <span class="nav-ai-composerhint">AI 只生成草稿；点「应用到站点」后自动保存并刷新预览</span>
                 <div class="nav-ai-actions">
                   <button
                     v-if="aiState.generating"

@@ -129,9 +129,19 @@ public class NavSiteContentService {
 
     /** 读取配置要求的站内内容分组；出错时返回空列表，不影响外部站点导航的正常渲染。 */
     public Mono<List<GroupView>> load(NavConfig.SiteContent cfg) {
+        return load(cfg, "");
+    }
+
+    /**
+     * 读取配置要求的站内内容分组，并把自动聚合条目的链接拼接到博客站点基址上：
+     * 优先使用配置中的 {@code siteBaseUrl}，留空时使用 {@code fallbackBase}（由请求地址推导的导航站主域名）。
+     * 基址为空时保持原始链接（相对路径）。覆盖与排序仍以条目原链接（{@link AdminItem#url()}）为键。
+     */
+    public Mono<List<GroupView>> load(NavConfig.SiteContent cfg, String fallbackBase) {
         if (cfg == null || !cfg.isEnabled()) {
             return Mono.just(List.of());
         }
+        String base = resolveBase(cfg, fallbackBase);
         return loadContent(cfg)
             .map(content -> {
                 List<GroupView> groups = new ArrayList<>();
@@ -156,7 +166,12 @@ public class NavSiteContentService {
                         }
                         // 自动条目可应用覆盖链接；手动条目始终使用其原始链接
                         boolean manual = manualTokens.contains(it.sortKey());
-                        String url = manual || it.link() == null || it.link().isEmpty() ? it.url() : it.link();
+                        String url;
+                        if (manual || it.link() == null || it.link().isEmpty()) {
+                            url = manual ? it.url() : joinBase(base, it.url());
+                        } else {
+                            url = it.link();
+                        }
                         items.add(new ItemView(it.name(), url));
                     }
                     if (items.size() > g.max()) {
@@ -178,6 +193,46 @@ public class NavSiteContentService {
         return loadContent(c)
             .map(content -> buildGroups(c, content))
             .onErrorResume(e -> Mono.just(List.of()));
+    }
+
+    /** 站内链接基址：配置的博客站点地址优先，留空时回退请求推导出的导航站主域名；均为空时返回空串（保持相对链接）。 */
+    static String resolveBase(NavConfig.SiteContent cfg, String fallbackBase) {
+        if (cfg != null) {
+            String configured = NavValidator.trim(cfg.getSiteBaseUrl());
+            if (!configured.isEmpty()) {
+                try {
+                    return NavValidator.siteBaseUrl(configured);
+                } catch (NavValidationException e) {
+                    // 旧数据中的非法值不阻断渲染，回退默认基址
+                }
+            }
+        }
+        return NavValidator.trim(fallbackBase);
+    }
+
+    /**
+     * 把站内自动条目的路径拼接到基址上：基址为空时原样返回（相对路径）；
+     * 基址非空时取条目路径（去主机与查询串）拼为绝对地址，例如 https://liix.cn + /archives/hello。
+     */
+    static String joinBase(String base, String url) {
+        String b = NavValidator.trim(base);
+        if (b.isEmpty()) {
+            return url;
+        }
+        String u = NavValidator.trim(url);
+        String lower = u.toLowerCase(java.util.Locale.ROOT);
+        // 已经是绝对地址的条目（内容自带永久链接）保持原样，只重写相对路径
+        if (lower.startsWith("http://") || lower.startsWith("https://")) {
+            return url;
+        }
+        String path = pathOf(url);
+        if (path.isEmpty()) {
+            return b;
+        }
+        while (b.endsWith("/")) {
+            b = b.substring(0, b.length() - 1);
+        }
+        return b + (path.startsWith("/") ? path : "/" + path);
     }
 
     /* ---------------- 分组构建 ---------------- */

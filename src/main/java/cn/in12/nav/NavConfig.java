@@ -256,6 +256,11 @@ public class NavConfig extends AbstractExtension {
     public static class SiteContent {
 
         private boolean enabled = true;
+        /**
+         * 博客站点地址（站内内容链接的基址，如 https://liix.cn）；留空时默认使用导航站主域名
+         * （如 nav.liix.cn 只保留 liix.cn），再拼接文章 / 页面 / 分类 / 标签的路径。
+         */
+        private String siteBaseUrl = "";
         private boolean postsEnabled = true;
         private int maxPosts = 12;
         private String postsTitle = "最新文章";
@@ -288,6 +293,14 @@ public class NavConfig extends AbstractExtension {
 
         public void setEnabled(boolean enabled) {
             this.enabled = enabled;
+        }
+
+        public String getSiteBaseUrl() {
+            return siteBaseUrl;
+        }
+
+        public void setSiteBaseUrl(String siteBaseUrl) {
+            this.siteBaseUrl = siteBaseUrl;
         }
 
         public boolean isPostsEnabled() {

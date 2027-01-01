@@ -61,6 +61,8 @@ export interface NavSiteOverride {
 
 export interface NavSiteContent {
   enabled: boolean;
+  /** 博客站点地址（站内内容链接的基址，如 https://liix.cn）；留空时默认取导航站主域名（nav.liix.cn → liix.cn）。 */
+  siteBaseUrl: string;
   postsEnabled: boolean;
   maxPosts: number;
   postsTitle: string;

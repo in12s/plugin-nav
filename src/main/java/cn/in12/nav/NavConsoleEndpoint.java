@@ -93,10 +93,11 @@ public class NavConsoleEndpoint implements CustomEndpoint {
     }
 
     private Mono<ServerResponse> downloadHtml(ServerRequest request) {
+        String fallbackBase = NavPageRouter.defaultBase(request);
         return service
             .getConfig()
             .flatMap(cfg -> siteContent
-                .load(cfg.getSpec().getSettings().getSiteContent())
+                .load(cfg.getSpec().getSettings().getSiteContent(), fallbackBase)
                 .map(groups -> render.renderPage(cfg.getSpec(), groups)))
             .flatMap(html -> ServerResponse.ok()
                 .contentType(TEXT_HTML_UTF8)

@@ -630,6 +630,150 @@ class NavSiteContentTest {
         assertTrue(html.contains("&lt;b&gt;自定义&lt;/b&gt;"));
     }
 
+    /* ---------------- 站内链接基址（博客站点地址） ---------------- */
+
+    @Test
+    void normalizeSiteBaseUrlAcceptsDomainsAndRejectsInvalidValues() {
+        assertEquals("", NavValidator.siteBaseUrl(null));
+        assertEquals("", NavValidator.siteBaseUrl("   "));
+        assertEquals("https://liix.cn", NavValidator.siteBaseUrl("https://liix.cn"));
+        assertEquals("https://liix.cn", NavValidator.siteBaseUrl(" https://Liix.CN/archives/2026/?x=1#top "),
+            "去路径 / 查询 / 片段并转小写");
+        assertEquals("https://liix.cn", NavValidator.siteBaseUrl("liix.cn"), "省略协议默认补 https");
+        assertEquals("https://liix.cn", NavValidator.siteBaseUrl("https://liix.cn:443"), "默认端口去掉");
+        assertEquals("http://liix.cn", NavValidator.siteBaseUrl("http://liix.cn:80"));
+        assertEquals("https://liix.cn:8443", NavValidator.siteBaseUrl("https://liix.cn:8443/"), "非默认端口保留");
+        assertEquals("https://blog.liix.cn", NavValidator.siteBaseUrl("blog.liix.cn"), "保留子域名原样拼接");
+        assertEquals("http://127.0.0.1:8090", NavValidator.siteBaseUrl("http://127.0.0.1:8090/"));
+        assertEquals("https://localhost:8080", NavValidator.siteBaseUrl("localhost:8080"), "省略协议默认补 https，端口保留");
+        assertEquals("http://localhost:8080", NavValidator.siteBaseUrl("http://localhost:8080"));
+
+        NavValidationException ftpEx = assertThrows(NavValidationException.class,
+            () -> NavValidator.siteBaseUrl("ftp://liix.cn"));
+        assertTrue(ftpEx.getMessage().contains("不合法"), ftpEx.getMessage());
+        assertThrows(NavValidationException.class, () -> NavValidator.siteBaseUrl("javascript:alert(1)"));
+        assertThrows(NavValidationException.class, () -> NavValidator.siteBaseUrl("https://user:pw@liix.cn"));
+        assertThrows(NavValidationException.class, () -> NavValidator.siteBaseUrl("https://liix.cn/a b"));
+        assertThrows(NavValidationException.class, () -> NavValidator.siteBaseUrl("https://liix.cn/\"onload=x"));
+        assertThrows(NavValidationException.class, () -> NavValidator.siteBaseUrl("https://" + "a".repeat(320) + ".cn"));
+        assertThrows(NavValidationException.class, () -> NavValidator.siteBaseUrl("https://liix.cn:99999"));
+        assertThrows(NavValidationException.class, () -> NavValidator.siteBaseUrl("https://-bad.cn"));
+
+        // normalizeSiteContent 会把合法值归一后写回
+        NavConfig.SiteContent c = new NavConfig.SiteContent();
+        c.setSiteBaseUrl(" Liix.CN/blog/ ");
+        assertEquals("https://liix.cn", NavValidator.normalizeSiteContent(c).getSiteBaseUrl());
+    }
+
+    @Test
+    void defaultSiteBaseKeepsMainDomainOfNavigationHost() {
+        assertEquals("https://liix.cn", NavValidator.defaultSiteBase("https", "nav.liix.cn"));
+        assertEquals("http://liix.cn", NavValidator.defaultSiteBase("http", "nav.liix.cn"));
+        assertEquals("https://liix.cn", NavValidator.defaultSiteBase("https", "liix.cn:443"));
+        assertEquals("http://liix.cn", NavValidator.defaultSiteBase("http", "nav.liix.cn:80"));
+        assertEquals("http://liix.cn:8090", NavValidator.defaultSiteBase("http", "nav.liix.cn:8090"), "非默认端口保留");
+        assertEquals("https://liix.com.cn", NavValidator.defaultSiteBase("https", "nav.liix.com.cn"), "二级公共后缀保留三段");
+        assertEquals("https://example.co.jp", NavValidator.defaultSiteBase("https", "blog.example.co.jp"));
+        assertEquals("https://liix.cn", NavValidator.defaultSiteBase("https", "A.B.Liix.CN"), "多级子域名只保留主域名");
+        assertEquals("http://127.0.0.1:8090", NavValidator.defaultSiteBase("http", "127.0.0.1:8090"), "IP 原样保留");
+        assertEquals("https://localhost", NavValidator.defaultSiteBase("https", "localhost"));
+        assertEquals("https://[::1]:8090", NavValidator.defaultSiteBase("https", "[::1]:8090"), "IPv6 原样保留");
+        assertEquals("", NavValidator.defaultSiteBase("https", ""), "无 Host 返回空串");
+        assertEquals("", NavValidator.defaultSiteBase("https", "bad host"));
+        assertEquals("https://liix.cn", NavValidator.defaultSiteBase("", "nav.liix.cn"), "缺失协议默认 https");
+    }
+
+    @Test
+    void loadJoinsSiteBaseUrlAndKeepsOverridesKeysOnOriginalUrls() {
+        ReactiveExtensionClient client = mockClient();
+        NavSiteContentService service = new NavSiteContentService(client, null);
+
+        NavConfig.SiteContent cfg = new NavConfig.SiteContent();
+        // 覆盖与排序仍使用原始相对 url 作为键
+        cfg.setOverrides(new ArrayList<>(List.of(
+            overrideItem("/archives/p2", null, null, "改名后的文章", "https://renamed.example.com/p2"))));
+        java.util.Map<String, java.util.List<String>> orders = new java.util.LinkedHashMap<>();
+        orders.put("posts", java.util.List.of("/archives/p1", "/archives/p2"));
+        cfg.setItemOrders(orders);
+        cfg.setCustomGroups(new ArrayList<>(List.of(customGroupWithId("c1", "笔记", "/notes/", 12, true,
+            new ArrayList<>(List.of(customItem("手记", "https://manual.example.com", "")))))));
+
+        // 显式配置博客站点地址：自动条目拼接到该基址，覆盖链接与手动条目保持原样
+        cfg.setSiteBaseUrl("https://liix.cn/");
+        StepVerifier.create(service.load(cfg))
+            .assertNext(groups -> {
+                List<NavSiteContentService.ItemView> posts = groups.get(0).items();
+                assertEquals(List.of("文章一", "改名后的文章", "文章三", "笔记二", "笔记一"),
+                    posts.stream().map(NavSiteContentService.ItemView::name).toList());
+                assertEquals(List.of(
+                        "https://liix.cn/archives/p1",
+                        "https://renamed.example.com/p2",
+                        "https://liix.cn/archives/p3",
+                        "https://liix.cn/notes/n2",
+                        "https://liix.cn/notes/n1"),
+                    posts.stream().map(NavSiteContentService.ItemView::url).toList());
+                NavSiteContentService.GroupView c1 = groups.stream()
+                    .filter(g -> "c1".equals(g.key())).findFirst().orElseThrow();
+                assertEquals("https://manual.example.com", c1.items().get(0).url(), "手动条目保持绝对地址不变");
+                assertEquals("https://liix.cn/notes/n2", c1.items().get(1).url());
+            })
+            .verifyComplete();
+
+        // 未配置博客站点地址：回退到请求推导的默认基址（导航站主域名）
+        cfg.setSiteBaseUrl("");
+        StepVerifier.create(service.load(cfg, "https://liix.cn"))
+            .assertNext(groups -> assertEquals("https://liix.cn/archives/p1", groups.get(0).items().get(0).url()))
+            .verifyComplete();
+
+        // 基址均为空：保持相对链接
+        StepVerifier.create(service.load(cfg))
+            .assertNext(groups -> assertEquals("/archives/p1", groups.get(0).items().get(0).url()))
+            .verifyComplete();
+    }
+
+    @Test
+    void loadKeepsAbsolutePermalinksAndInspectKeepsOriginalUrls() {
+        ReactiveExtensionClient client = mockClient();
+        NavSiteContentService service = new NavSiteContentService(client, null);
+
+        // 内容自带绝对地址的永久链接不重写主机
+        assertEquals("https://blog.example.com/archives/hello",
+            NavSiteContentService.joinBase("https://liix.cn", "https://blog.example.com/archives/hello"));
+        assertEquals("https://liix.cn/archives/hello?x=1",
+            NavSiteContentService.joinBase("https://liix.cn/", "/archives/hello?x=1"), "基址末尾斜杠不重复拼接");
+        assertEquals("/archives/hello", NavSiteContentService.joinBase("", "/archives/hello"));
+
+        // inspect 返回给后台编辑的条目 url 仍为原始 url（覆盖与排序的键），不受基址影响
+        NavConfig.SiteContent cfg = new NavConfig.SiteContent();
+        cfg.setSiteBaseUrl("https://liix.cn");
+        cfg.setOverrides(new ArrayList<>(List.of(overrideItem("/archives/p1", true, null, "", ""))));
+        StepVerifier.create(service.inspect(cfg))
+            .assertNext(groups -> {
+                NavSiteContentService.AdminGroup posts = groups.get(0);
+                assertTrue(posts.auto().stream().anyMatch(it -> "/archives/p1".equals(it.url())),
+                    "inspect 使用原始 url 作为覆盖与排序键");
+                assertFalse(posts.auto().stream().anyMatch(it -> it.url().startsWith("https://liix.cn")),
+                    "inspect 不拼接基址");
+            })
+            .verifyComplete();
+    }
+
+    @Test
+    void renderPageAddsSafeLinkAttrsForAbsoluteSiteLinksOnly() {
+        NavConfig.Spec spec = NavValidator.defaultSpec();
+        List<NavSiteContentService.GroupView> groups = List.of(
+            new NavSiteContentService.GroupView("posts", "最新文章", List.of(
+                new NavSiteContentService.ItemView("站内绝对链接", "https://liix.cn/archives/p1"),
+                new NavSiteContentService.ItemView("相对链接", "/archives/p2"))));
+
+        String html = new NavRender().renderPage(spec, groups);
+        assertTrue(html.contains(
+            "<a class=\"card inner\" href=\"https://liix.cn/archives/p1\" target=\"_blank\" rel=\"noopener noreferrer\" data-search="),
+            "拼接基址后的站内链接与外部站点一致：新窗口打开并隔离 opener");
+        assertTrue(html.contains("<a class=\"card inner\" href=\"/archives/p2\" data-search="),
+            "相对链接保持原样，不加 target");
+    }
+
     /* ---------------- 测试数据构造 ---------------- */
 
     private static NavConfig.CustomGroup customGroup(String title, String path, Integer maxItems) {

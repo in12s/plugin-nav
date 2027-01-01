@@ -691,6 +691,11 @@
   background: var(--nav-bg);
 }
 
+/* 站点页：顶级分类编辑栏位于分类条下方，与分类条保持相同圆角与间距 */
+.nav-batchbar--under {
+  border-radius: var(--nav-card-radius);
+}
+
 .nav-check {
   display: inline-flex;
   align-items: center;
@@ -1413,6 +1418,38 @@
 }
 
 /* 站内内容导航：分组胶囊 + 选中分组字段 + 编辑列表 */
+
+/* 博客站点地址：站内内容链接的基址（默认取导航站主域名） */
+.nav-sc-baseurl {
+  margin-top: 12px;
+}
+
+.nav-sc-baseurl-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.nav-sc-baseurl-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 520px;
+}
+
+.nav-sc-baseurl-input.is-invalid {
+  border-color: var(--nav-danger, #dc2626);
+}
+
+.nav-sc-baseurl .nav-hint,
+.nav-sc-baseurl .nav-sc-rowmsg {
+  display: block;
+  margin: 6px 0 0;
+}
+
+.nav-sc-baseurl .nav-sc-rowmsg {
+  color: #dc2626;
+}
 
 .nav-sc-chips {
   display: flex;

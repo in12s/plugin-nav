@@ -128,9 +128,16 @@ public class NavRender {
             b.append("    <div class=\"grid\">\n");
             for (NavSiteContentService.ItemView it : g.items()) {
                 String name = it.name() == null ? "" : it.name();
+                String url = it.url() == null ? "" : it.url();
+                // 跨站链接（已拼接博客站点基址）与外部站点卡片一致，新窗口打开并隔离 opener
+                String linkAttrs = url.startsWith("http://") || url.startsWith("https://")
+                    ? " target=\"_blank\" rel=\"noopener noreferrer\""
+                    : "";
                 b.append("      <a class=\"card inner\" href=\"")
-                    .append(escAttr(it.url()))
-                    .append("\" data-search=\"")
+                    .append(escAttr(url))
+                    .append("\"")
+                    .append(linkAttrs)
+                    .append(" data-search=\"")
                     .append(escAttr(searchKey(name)))
                     .append("\">\n");
                 b.append("        <span class=\"badge inner\">\n");

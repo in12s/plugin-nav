@@ -86,14 +86,60 @@ test("engineErrors 与 firstEngineError 文案与旧后台一致", () => {
   assert.equal(isEngineOn({ enabled: true }), true);
 });
 
+test("博客站点地址解析与默认主域名推导与后端一致", async () => {
+  const { parseSiteBaseUrl, siteBaseUrlError, normalizeSiteBaseUrl, defaultSiteBaseOf, mainDomainOf } = await import(
+    "../src/utils/nav.ts"
+  );
+  assert.deepEqual(parseSiteBaseUrl(""), { ok: true, base: "", error: "" });
+  assert.deepEqual(parseSiteBaseUrl(" https://Liix.CN/archives/2026/?x=1#top "), {
+    ok: true,
+    base: "https://liix.cn",
+    error: "",
+  });
+  assert.equal(parseSiteBaseUrl("liix.cn").base, "https://liix.cn", "省略协议默认补 https");
+  assert.equal(parseSiteBaseUrl("https://liix.cn:443").base, "https://liix.cn", "默认端口去掉");
+  assert.equal(parseSiteBaseUrl("http://liix.cn:80").base, "http://liix.cn");
+  assert.equal(parseSiteBaseUrl("https://liix.cn:8443/").base, "https://liix.cn:8443", "非默认端口保留");
+  assert.equal(parseSiteBaseUrl("blog.liix.cn").base, "https://blog.liix.cn");
+  assert.equal(parseSiteBaseUrl("localhost:8080").base, "https://localhost:8080");
+  assert.equal(parseSiteBaseUrl("http://127.0.0.1:8090/").base, "http://127.0.0.1:8090");
+  assert.equal(parseSiteBaseUrl("ftp://liix.cn").ok, false);
+  assert.equal(parseSiteBaseUrl("javascript:alert(1)").ok, false);
+  assert.equal(parseSiteBaseUrl("https://user:pw@liix.cn").ok, false);
+  assert.equal(parseSiteBaseUrl("https://liix.cn/a b").ok, false);
+  assert.equal(parseSiteBaseUrl("https://liix.cn:99999").ok, false);
+  assert.equal(parseSiteBaseUrl("https://-bad.cn").ok, false);
+  assert.equal(parseSiteBaseUrl(`https://${"a".repeat(320)}.cn`).ok, false);
+  assert.match(siteBaseUrlError("ftp://liix.cn"), /博客站点地址不合法/);
+  assert.equal(normalizeSiteBaseUrl("Liix.CN/blog/"), "https://liix.cn");
+  assert.equal(normalizeSiteBaseUrl(undefined), "");
+
+  assert.equal(defaultSiteBaseOf("https", "nav.liix.cn"), "https://liix.cn");
+  assert.equal(defaultSiteBaseOf("http", "nav.liix.cn:80"), "http://liix.cn");
+  assert.equal(defaultSiteBaseOf("http", "nav.liix.cn:8090"), "http://liix.cn:8090");
+  assert.equal(defaultSiteBaseOf("https", "nav.liix.com.cn"), "https://liix.com.cn", "二级公共后缀保留三段");
+  assert.equal(defaultSiteBaseOf("https", "blog.example.co.jp"), "https://example.co.jp");
+  assert.equal(defaultSiteBaseOf("https", "A.B.Liix.CN"), "https://liix.cn", "多级子域名只保留主域名");
+  assert.equal(defaultSiteBaseOf("http", "127.0.0.1:8090"), "http://127.0.0.1:8090", "IP 原样保留");
+  assert.equal(defaultSiteBaseOf("https", "localhost"), "https://localhost");
+  assert.equal(defaultSiteBaseOf("https", "[::1]:8090"), "https://[::1]:8090");
+  assert.equal(defaultSiteBaseOf("https", ""), "");
+  assert.equal(defaultSiteBaseOf("https", "bad host"), "");
+  assert.equal(mainDomainOf("nav.liix.cn"), "liix.cn");
+  assert.equal(mainDomainOf("localhost"), "localhost");
+});
+
 test("normalizeSiteContent 对缺省与越界值做回退", () => {
   assert.deepEqual(normalizeSiteContent(undefined), SITE_CONTENT_DEFAULTS);
+  assert.equal(SITE_CONTENT_DEFAULTS.siteBaseUrl, "", "默认博客站点地址为空（取导航站主域名）");
   const n = normalizeSiteContent({ enabled: false, maxPosts: 999, postsTitle: " ", maxTags: 0 });
   assert.equal(n.enabled, false);
   assert.equal(n.maxPosts, 50);
   assert.equal(n.postsTitle, "最新文章");
   assert.equal(n.maxTags, 20);
   assert.equal(n.pagesEnabled, true);
+  assert.equal(n.siteBaseUrl, "");
+  assert.equal(normalizeSiteContent({ siteBaseUrl: " Liix.CN/blog/ " }).siteBaseUrl, "https://liix.cn");
 });
 
 test("normalizeSpec 补齐全部字段，iconMode 固定 letter", () => {
