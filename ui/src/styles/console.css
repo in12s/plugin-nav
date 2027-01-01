@@ -1424,24 +1424,25 @@
   margin-top: 12px;
 }
 
-.nav-sc-baseurl-row {
+.nav-sc-baseurl-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  margin-top: 6px;
+  min-height: 20px;
 }
 
 .nav-sc-baseurl-input {
-  flex: 1 1 auto;
-  min-width: 0;
-  max-width: 520px;
+  display: block;
+  width: 100%;
+  max-width: none;
+  margin-top: 6px;
 }
 
 .nav-sc-baseurl-input.is-invalid {
   border-color: var(--nav-danger, #dc2626);
 }
 
-.nav-sc-baseurl .nav-hint,
 .nav-sc-baseurl .nav-sc-rowmsg {
   display: block;
   margin: 6px 0 0;

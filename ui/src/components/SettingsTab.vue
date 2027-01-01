@@ -1389,22 +1389,8 @@ watch(
 
       <!-- 博客站点地址：站内内容链接的基址（导航站与博客站域名分开时使用） -->
       <div class="nav-sc-baseurl">
-        <label class="nav-label" for="nav-sc-baseurl-input">博客站点地址</label>
-        <div class="nav-sc-baseurl-row">
-          <input
-            id="nav-sc-baseurl-input"
-            class="nav-input nav-sc-baseurl-input"
-            :class="{ 'is-invalid': !!siteBaseError }"
-            type="text"
-            :value="siteBaseInput"
-            :maxlength="MAX_SITE_BASE_URL"
-            :disabled="!sc.enabled"
-            :placeholder="siteBasePlaceholder"
-            spellcheck="false"
-            autocomplete="off"
-            aria-label="博客站点地址"
-            @input="onSiteBaseInput"
-          />
+        <div class="nav-sc-baseurl-head">
+          <label class="nav-label" for="nav-sc-baseurl-input">博客站点地址</label>
           <button
             v-if="siteBaseDefault && siteBaseInput"
             type="button"
@@ -1415,10 +1401,21 @@ watch(
             恢复默认
           </button>
         </div>
+        <input
+          id="nav-sc-baseurl-input"
+          class="nav-input nav-sc-baseurl-input"
+          :class="{ 'is-invalid': !!siteBaseError }"
+          type="text"
+          :value="siteBaseInput"
+          :maxlength="MAX_SITE_BASE_URL"
+          :disabled="!sc.enabled"
+          :placeholder="siteBasePlaceholder"
+          spellcheck="false"
+          autocomplete="off"
+          aria-label="博客站点地址"
+          @input="onSiteBaseInput"
+        />
         <p v-if="siteBaseError" class="nav-sc-rowmsg">{{ siteBaseError }}</p>
-        <p v-else class="nav-hint">
-          站内导航条目的跳转基址：留空时默认使用导航站主域名（{{ siteBaseDefault || "当前访问域名只保留主域名" }}），再将文章、页面、分类与标签的路径拼接其后；导航站与博客站域名不同时请填写博客地址（如 https://liix.cn）。
-        </p>
       </div>
 
       <!-- 分组胶囊：与搜索引擎一样点击即开关（选中 = 开启，未选 = 关闭）；关闭时胶囊呈灰色 -->
